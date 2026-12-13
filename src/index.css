@@ -645,6 +645,14 @@ button.danger, .btn-ghost.danger { color: #b91c1c; }
 .fs-info { color: var(--color-text-muted); }
 .fs-sortiert .fs-zeichen { color: #15803d; } .fs-pruefen .fs-zeichen { color: #b45309; } .fs-fehler .fs-zeichen { color: #b91c1c; } .fs-doppelt .fs-zeichen { color: #6b7280; }
 
+/* Ergebnis-Filter */
+.filter-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+.filter-chip { background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); border-radius: 999px; padding: .25rem .75rem; font-size: .82rem; }
+.filter-chip:hover { background: var(--color-bg); border-color: var(--color-primary-light); }
+.filter-chip.an { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+.fs-info .link { font-size: inherit; }
+.fortschritt .fs-info { white-space: normal; overflow: visible; }
+
 /* Rechnungssteller */
 .regel-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: .75rem; }
 .regel-karte { display: grid; grid-template-columns: 34px 1fr; gap: .75rem; border: 1px solid var(--color-border); border-radius: 12px; padding: .8rem; cursor: pointer; }

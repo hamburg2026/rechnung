@@ -14,7 +14,14 @@ export function useAktionen() {
 
   // dateien: [{ file, pfad? }] – pfad = Pfad innerhalb einer übernommenen Mac-Ablage
   const hinzufuegen = useCallback(async (dateien, melden) => {
-    const bekannt = new Set(lsGet('rechnungen', []).map((r) => r.id))
+    const vorhanden = new Map(lsGet('rechnungen', []).map((r) => [r.id, r]))
+    const bekannt = new Set(vorhanden.keys())
+    const imImport = new Map()
+    const beschreibe = (id) => {
+      const r = vorhanden.get(id)
+      if (r) return r.status === 'sortiert' ? `${r.aussteller} · ${r.datum.split('-').reverse().join('.')}` : `${r.dateiname} (zu prüfen)`
+      return imImport.has(id) ? `${imImport.get(id)} aus diesem Import` : 'einer vorhandenen Rechnung'
+    }
     const ergebnisse = []
     for (let i = 0; i < dateien.length; i++) {
       const { file, pfad } = dateien[i]
@@ -25,10 +32,10 @@ export function useAktionen() {
         const buf = await file.arrayBuffer()
         if (!istPdf(buf)) { ergebnisse[i] = { ...zeile, status: 'fehler', info: 'keine PDF-Datei' }; melden?.(i, ergebnisse[i]); continue }
         const id = await sha256(buf)
-        if (bekannt.has(id)) { ergebnisse[i] = { ...zeile, status: 'doppelt', info: 'schon vorhanden', id }; melden?.(i, ergebnisse[i]); continue }
-        bekannt.add(id)
+        if (bekannt.has(id)) { ergebnisse[i] = { ...zeile, status: 'doppelt', info: `gleicher Inhalt wie ${beschreibe(id)}`, id }; melden?.(i, ergebnisse[i]); continue }
+        bekannt.add(id); imImport.set(id, pfad || file.name)
         const ablage = pfad ? ausAblagePfad(pfad) : null
-        if (ablage?.sonder && ablage.sonder !== '_Prüfen') { ergebnisse[i] = { ...zeile, status: 'doppelt', info: `übersprungen (${ablage.sonder})` }; melden?.(i, ergebnisse[i]); continue }
+        if (ablage?.sonder && ablage.sonder !== '_Prüfen') { ergebnisse[i] = { ...zeile, status: 'doppelt', info: `liegt im Ordner ${ablage.sonder} – nicht übernommen` }; melden?.(i, ergebnisse[i]); continue }
         let rec
         if (ablage && !ablage.sonder && ablage.datum && ablage.aussteller) {
           // Bereits abgelegte Rechnung: Ordner = Rechnungssteller, Dateianfang = Datum

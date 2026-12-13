@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { useAktionen } from '../aktionen'
 import { dauerhaftAnfordern } from '../db'
 import { RecCard } from './ui'
+import { lsGet } from '../lsGet'
+import Detail from './Detail'
 
 const ZEICHEN = { sortiert: '✓', pruefen: '?', doppelt: '=', fehler: '✕', 'läuft': '⏳' }
 const ordnerWahlMoeglich = () => typeof document !== 'undefined' && 'webkitdirectory' in document.createElement('input') && !/iPhone|iPad/.test(navigator.userAgent)
@@ -9,7 +11,11 @@ const ordnerWahlMoeglich = () => typeof document !== 'undefined' && 'webkitdirec
 export default function Hinzufuegen({ onNavigate }) {
   const { hinzufuegen } = useAktionen()
   const dateiRef = useRef(null), ordnerRef = useRef(null)
-  const [zeilen, setZeilen] = useState([])
+  // letztes Ergebnis bleibt erhalten, auch wenn man die Seite verlässt (nur auf diesem Gerät)
+  const [zeilen, setZeilenRoh] = useState(() => lsGet('letzterImport', []).map((x) => (x.status === 'läuft' ? { ...x, status: 'fehler', info: 'abgebrochen' } : x)))
+  const setZeilen = (f) => setZeilenRoh((alt) => { const n = typeof f === 'function' ? f(alt) : f; try { localStorage.setItem('letzterImport', JSON.stringify(n)) } catch { /* voll */ } return n })
+  const [filter, setFilter] = useState('alle')
+  const [offen, setOffen] = useState(null)
   const [laeuft, setLaeuft] = useState(false)
   const [ziehen, setZiehen] = useState(false)
 
@@ -17,6 +23,7 @@ export default function Hinzufuegen({ onNavigate }) {
     if (!liste.length || laeuft) return
     setLaeuft(true)
     dauerhaftAnfordern()
+    setFilter('alle')
     setZeilen(liste.map((d) => ({ name: d.pfad || d.file.name, status: 'läuft', info: 'wartet …' })))
     await hinzufuegen(liste, (i, z) => setZeilen((alt) => { const n = [...alt]; n[i] = z; return n }))
     setLaeuft(false)
@@ -71,15 +78,25 @@ export default function Hinzufuegen({ onNavigate }) {
             <h2>{laeuft ? 'Wird verarbeitet …' : 'Ergebnis'}</h2>
             <span className="small muted">{z('sortiert')} abgelegt · {z('pruefen')} zu prüfen · {z('doppelt')} übersprungen{z('fehler') ? ` · ${z('fehler')} Fehler` : ''}</span>
           </div>
+          {!laeuft && (
+            <div className="filter-chips">
+              {[['alle', 'Alle', zeilen.length], ['sortiert', '✓ Abgelegt', z('sortiert')], ['pruefen', '? Zu prüfen', z('pruefen')], ['doppelt', '= Übersprungen', z('doppelt')], ['fehler', '✕ Fehler', z('fehler')]]
+                .filter(([k, , n]) => k === 'alle' || n > 0)
+                .map(([k, l, n]) => <button key={k} className={`filter-chip${filter === k ? ' an' : ''}`} onClick={() => setFilter(k)}>{l} <b>{n}</b></button>)}
+            </div>
+          )}
           <ul className="fortschritt">
-            {zeilen.map((x, i) => (
+            {zeilen.map((x, i) => (filter === 'alle' || x.status === filter) && (
               <li key={i} className={`fs-${x.status === 'läuft' ? 'laeuft' : x.status}`}>
                 <span className="fs-zeichen">{ZEICHEN[x.status]}</span>
-                <span className="fs-name">{x.name}</span>
-                <span className="fs-info">{x.info}</span>
+                <span className="fs-name" title={x.name}>{x.name}</span>
+                <span className="fs-info" title={x.info}>{x.info}
+                  {x.id && x.status !== 'läuft' && <> · <button className="link" onClick={() => setOffen(x.id)}>ansehen</button></>}
+                </span>
               </li>
             ))}
           </ul>
+          {!laeuft && z('doppelt') > 0 && <p className="small muted" style={{ marginTop: '0.5rem' }}>Übersprungen werden Dateien, deren Inhalt schon in der App ist (gleiche Rechnung unter anderem Namen oder in zwei Ordnern), und der Ordner <code>_Duplikate</code> der Mac-Ablage. Es geht dabei nichts verloren.</p>}
           {fertig && z('pruefen') > 0 && (
             <div style={{ marginTop: '0.75rem' }}>
               <RecCard level="neutral">
@@ -88,6 +105,7 @@ export default function Hinzufuegen({ onNavigate }) {
               </RecCard>
             </div>
           )}
+          {offen && <Detail id={offen} onClose={() => setOffen(null)} />}
           {fertig && z('pruefen') === 0 && z('sortiert') > 0 && (
             <div style={{ marginTop: '0.75rem' }}><RecCard level="good">Alles abgelegt. <button className="link" onClick={() => onNavigate('rechnungen')}>Zu den Rechnungen</button></RecCard></div>
           )}
