@@ -73,14 +73,16 @@ const NAV_GROUPS = [
       { id: 'export', label: 'ZIP-Export',       icon: '📦', component: Export },
     ],
   },
+  {
+    label: 'Daten',
+    items: [
+      { id: 'sync',       label: 'iCloud-Abgleich', icon: '☁️', component: Sync },
+      { id: 'dataBackup', label: 'Datensicherung',  icon: '💾', component: DataBackup },
+    ],
+  },
 ]
 
-const FOOTER_ITEMS = [
-  { id: 'dataBackup', label: 'Datensicherung', icon: '💾', component: DataBackup },
-  { id: 'sync',       label: 'iCloud-Abgleich', icon: '☁️', component: Sync },
-]
-
-const ALL_ITEMS = [...NAV_GROUPS.flatMap(g => g.items), ...FOOTER_ITEMS]
+const ALL_ITEMS = NAV_GROUPS.flatMap(g => g.items)
 
 function PinScreen({ onUnlocked }) {
   const hasPin = !!localStorage.getItem(PIN_KEY)
@@ -228,11 +230,6 @@ function Oberflaeche({ onLock }) {
           <button className="print-btn" onClick={onLock} style={{ marginTop: '0.4rem', opacity: 0.75 }}>
             <span className="nav-icon">🔒</span>Sperren
           </button>
-          {FOOTER_ITEMS.slice().reverse().map(item => (
-            <button key={item.id} className={`print-btn${nav.view === item.id ? ' active' : ''}`} onClick={() => go(item.id)} style={{ marginTop: '0.4rem' }}>
-              <span className="nav-icon">{item.icon}</span>{item.label}
-            </button>
-          ))}
         </div>
       </aside>
 
