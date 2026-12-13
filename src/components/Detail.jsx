@@ -6,6 +6,7 @@ import { erkenne, ablageName, ablageOrdner } from '../erkennung'
 import { groesse } from '../daten'
 import { RegelEditor } from './Rechnungssteller'
 import { Field, RecCard, fmtDatum } from './ui'
+import { TagEingabe, alleTags } from './Tags'
 
 function PdfSeiten({ buffer }) {
   const box = useRef(null)
@@ -52,6 +53,7 @@ export default function Detail({ id, onClose }) {
   const [regelOffen, setRegelOffen] = useState(false)
   const [busy, setBusy] = useState(null)
   const [meldung, setMeldung] = useState(null)
+  const tagVorschlaege = useMemo(() => alleTags(rechnungen).map((t) => t.name), [rechnungen])
   const namen = useMemo(() => [...new Set([...regeln.map((x) => x.name), ...rechnungen.map((x) => x.aussteller).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'de')), [regeln, rechnungen])
 
   useEffect(() => { pdfLaden(id).then((b) => setBuffer(b || null)) }, [id])
@@ -122,6 +124,9 @@ export default function Detail({ id, onClose }) {
             </div>
             <p className="field-hint" style={{ marginTop: '0.4rem' }}>„Regel anlegen“ sorgt dafür, dass künftige Rechnungen dieses Absenders automatisch erkannt werden.</p>
             {meldung && <div style={{ marginTop: '0.75rem' }}><RecCard level={meldung.level}>{meldung.text}</RecCard></div>}
+            <h3 className="subhead">Tags</h3>
+            <TagEingabe tags={r.tags || []} vorschlaege={tagVorschlaege} onChange={(tags) => aendern(r.id, { tags })} />
+            <p className="field-hint" style={{ marginTop: '0.4rem' }}>Werden sofort gespeichert. Mit Komma oder Enter trennen; in der Liste nach <code>#Tag</code> suchen oder links filtern.</p>
             <h3 className="subhead">Datei</h3>
             <div className="btn-row">
               <button className="btn-secondary" onClick={herunterladen} disabled={!buffer}>⬇︎ Herunterladen</button>

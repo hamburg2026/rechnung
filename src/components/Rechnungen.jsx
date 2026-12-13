@@ -4,6 +4,7 @@ import { useAktionen } from '../aktionen'
 import { groesse } from '../daten'
 import { Ava, Empty, fmtDatum, MONATE } from './ui'
 import Detail from './Detail'
+import { TagChips, alleTags } from './Tags'
 
 const merk = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch { return null } }
 const jahrVon = (r) => r.datum?.slice(0, 4) || null
@@ -50,7 +51,7 @@ function Baum({ liste, art, wahl, onWahl }) {
 export default function Rechnungen({ params = {}, nurPruefen = false }) {
   const { rechnungen, texte, zuPruefen } = useData()
   const { erneutPruefen } = useAktionen()
-  const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null })
+  const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null, tag: params.tag || null })
   const [suche, setSuche] = useState('')
   const [gruppe, setGruppe] = useState(() => merk('listeGruppe') || 'monat')
   const [offen, setOffen] = useState(params.id || null)
@@ -58,12 +59,20 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
 
   const basis = useMemo(() => rechnungen.filter((r) => (nurPruefen ? r.status === 'pruefen' : true)), [rechnungen, nurPruefen])
   const jahre = useMemo(() => [...new Set(basis.map(jahrVon).filter(Boolean))].sort().reverse(), [basis])
+  const tags = useMemo(() => alleTags(basis), [basis])
   const aussteller = useMemo(() => [...new Set(basis.map((r) => r.aussteller).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [basis])
 
   const liste = useMemo(() => {
     const q = suche.trim().toLowerCase()
-    let l = basis.filter((r) => (!wahl.jahr || jahrVon(r) === wahl.jahr) && (!wahl.aussteller || r.aussteller === wahl.aussteller))
-    if (q) l = l.filter((r) => [r.aussteller, r.dateiname, fmtDatum(r.datum), r.datum].some((x) => x && x.toLowerCase().includes(q)) || (texte.get(r.id) || '').toLowerCase().includes(q))
+    let l = basis.filter((r) => (!wahl.jahr || jahrVon(r) === wahl.jahr) && (!wahl.aussteller || r.aussteller === wahl.aussteller)
+      && (!wahl.tag || (r.tags || []).some((t) => t.toLowerCase() === wahl.tag.toLowerCase())))
+    if (q.startsWith('#')) {
+      // #tag sucht nur in den Tags
+      const t = q.slice(1)
+      l = l.filter((r) => (r.tags || []).some((x) => x.toLowerCase().includes(t)))
+    } else if (q) {
+      l = l.filter((r) => [r.aussteller, r.dateiname, fmtDatum(r.datum), r.datum, ...(r.tags || [])].some((x) => x && x.toLowerCase().includes(q)) || (texte.get(r.id) || '').toLowerCase().includes(q))
+    }
     const nachA = gruppe === 'aussteller' && !wahl.aussteller
     return l.sort(nachA
       ? (a, b) => (a.aussteller ? 0 : 1) - (b.aussteller ? 0 : 1) || (a.aussteller || '').localeCompare(b.aussteller || '', 'de') || (b.datum || '').localeCompare(a.datum || '')
@@ -74,7 +83,7 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
     ? r.aussteller || 'Ohne Rechnungssteller'
     : r.datum ? `${MONATE[+r.datum.slice(5, 7) - 1]} ${r.datum.slice(0, 4)}` : 'Ohne Datum')
 
-  const titel = nurPruefen ? 'Zu prüfen' : [wahl.aussteller, wahl.jahr].filter(Boolean).join(' · ') || 'Alle Rechnungen'
+  const titel = nurPruefen ? 'Zu prüfen' : [wahl.aussteller, wahl.jahr, wahl.tag && `#${wahl.tag}`].filter(Boolean).join(' · ') || 'Alle Rechnungen'
   let letzte = null
 
   return (
@@ -82,10 +91,18 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
       {!nurPruefen && (
         <aside className="ablage-baum module">
           <div className="baum-titel">Rechnungssteller</div>
-          <button className={`baum-eintrag${!wahl.jahr && !wahl.aussteller ? ' aktiv' : ''}`} onClick={() => setWahl({ jahr: null, aussteller: null })}>
+          <button className={`baum-eintrag${!wahl.jahr && !wahl.aussteller && !wahl.tag ? ' aktiv' : ''}`} onClick={() => setWahl({ jahr: null, aussteller: null, tag: null })}>
             <span className="baum-name">Alle Rechnungen</span><span className="baum-zahl">{basis.length}</span>
           </button>
-          <Baum liste={basis} art="aussteller" wahl={wahl} onWahl={setWahl} />
+          <Baum liste={basis} art="aussteller" wahl={wahl} onWahl={(w) => setWahl({ ...w, tag: null })} />
+          {tags.length > 0 && <>
+            <div className="baum-titel" style={{ marginTop: '1rem' }}>Tags</div>
+            {tags.map((t) => (
+              <button key={t.name} className={`baum-eintrag${wahl.tag?.toLowerCase() === t.name.toLowerCase() ? ' aktiv' : ''}`} onClick={() => setWahl({ jahr: null, aussteller: null, tag: t.name })}>
+                <span className="baum-name">#{t.name}</span><span className="baum-zahl">{t.n}</span>
+              </button>
+            ))}
+          </>}
         </aside>
       )}
 
@@ -98,7 +115,7 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
         )}
         <div className="liste-kopf">
           <h2>{titel} <span className="small muted">{liste.length}</span></h2>
-          <input className="suchfeld" type="search" placeholder="Suchen – auch im Text der Rechnungen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+          <input className="suchfeld" type="search" placeholder="Suchen – auch im Text oder #Tag" value={suche} onChange={(e) => setSuche(e.target.value)} />
         </div>
         {!nurPruefen && (
           <div className="filter-mobil">
@@ -108,6 +125,9 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
             <select value={wahl.aussteller || ''} onChange={(e) => setWahl({ ...wahl, aussteller: e.target.value || null })}>
               <option value="">Alle Rechnungssteller</option>{aussteller.map((a) => <option key={a}>{a}</option>)}
             </select>
+            {tags.length > 0 && <select value={wahl.tag || ''} onChange={(e) => setWahl({ ...wahl, tag: e.target.value || null })}>
+              <option value="">Alle Tags</option>{tags.map((t) => <option key={t.name} value={t.name}>#{t.name}</option>)}
+            </select>}
           </div>
         )}
         {!nurPruefen && !wahl.aussteller && (
@@ -129,6 +149,7 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
                     <span className="zeile-text">
                       <strong className="ellipsis">{r.aussteller || r.dateiname}{r.status === 'pruefen' && <span className="badge badge-warn">zu prüfen</span>}</strong>
                       <span className="small muted ellipsis">{r.status === 'pruefen' ? r.hinweis : r.dateiname}</span>
+                      <TagChips tags={r.tags} klein />
                     </span>
                     <span className="zeile-datum">{fmtDatum(r.datum)}</span>
                     <span className="zeile-groesse small muted">{groesse(r.groesse)}</span>

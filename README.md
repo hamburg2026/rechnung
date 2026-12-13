@@ -9,6 +9,7 @@ Web-App für Rechnungen: PDFs laden, Rechnungsdatum und Rechnungssteller automat
 - **Hinzufügen** – PDFs auswählen oder hineinziehen. Die App liest den Text der PDF, bei E-Rechnungen (ZUGFeRD, Factur-X, XRechnung) die eingebetteten Daten und bei Scans per Texterkennung. Doppelte Rechnungen werden am Inhalt erkannt und übersprungen.
 - **Erkennung nach festen Regeln** – kein KI-Modell: Rechnungsdatum hinter „Rechnungsdatum“, „Rechnung vom“, „Datum“ … (Liefer-, Leistungs- und Fälligkeitsdaten zählen nicht), Rechnungssteller über Suchbegriffe, von denen genau einer passen muss. Was nicht eindeutig ist, landet in **Zu prüfen**.
 - **Rechnungen** – Ablage nach Rechnungssteller (darunter nach Jahr filterbar), Liste nach Monat oder Rechnungssteller gruppiert, Suche auch im Text der Rechnungen, PDF-Vorschau, Datum und Rechnungssteller von Hand korrigieren.
+- **Tags** – Rechnungen frei verschlagworten (z. B. „Steuer 2026“, „Auto“), Filter in der Seitenleiste, Suche mit `#Tag`; Tags werden mit abgeglichen und gesichert.
 - **Rechnungssteller** – Regeln anlegen und bearbeiten, direkt aus dem Text einer Rechnung (mit Vorschlägen für USt-IdNr. und IBAN), `regeln.json` vom Mac übernehmen, „Zu prüfen“ mit neuen Regeln erneut prüfen.
 - **Mac-Ablage übernehmen** – am Mac den bisherigen Ablageordner wählen (mit oder ohne Jahresordner): Rechnungssteller = Ordnername, Datum = Anfang des Dateinamens (`2021-09-24_…` oder `20210924_…`).
 - **ZIP-Export** – Ordnerstruktur `Ablage/Rechnungssteller/JJJJ-MM-TT_Rechnungssteller.pdf`.
