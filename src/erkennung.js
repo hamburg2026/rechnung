@@ -192,4 +192,4 @@ export function sicher(name) {
 }
 
 export const ablageName = (r) => `${r.datum}_${sicher(r.aussteller)}.pdf`
-export const ablageOrdner = (r) => `${r.datum.slice(0, 4)}/${sicher(r.aussteller)}`
+export const ablageOrdner = (r) => sicher(r.aussteller)

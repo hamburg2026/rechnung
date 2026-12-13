@@ -52,7 +52,6 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
   const { erneutPruefen } = useAktionen()
   const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null })
   const [suche, setSuche] = useState('')
-  const [baumArt, setBaumArt] = useState(() => merk('baumArt') || 'jahr')
   const [gruppe, setGruppe] = useState(() => merk('listeGruppe') || 'monat')
   const [offen, setOffen] = useState(params.id || null)
   const [pruefStatus, setPruefStatus] = useState(null)
@@ -82,15 +81,11 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
     <div className={nurPruefen ? '' : 'ablage-layout'}>
       {!nurPruefen && (
         <aside className="ablage-baum module">
-          <div className="seg-mini">
-            {[['jahr', 'Jahr'], ['aussteller', 'Rechnungssteller']].map(([k, l]) => (
-              <button key={k} className={baumArt === k ? 'an' : ''} onClick={() => { setBaumArt(k); merk('baumArt', k) }}>{l}</button>
-            ))}
-          </div>
+          <div className="baum-titel">Rechnungssteller</div>
           <button className={`baum-eintrag${!wahl.jahr && !wahl.aussteller ? ' aktiv' : ''}`} onClick={() => setWahl({ jahr: null, aussteller: null })}>
             <span className="baum-name">Alle Rechnungen</span><span className="baum-zahl">{basis.length}</span>
           </button>
-          <Baum liste={basis} art={baumArt} wahl={wahl} onWahl={setWahl} />
+          <Baum liste={basis} art="aussteller" wahl={wahl} onWahl={setWahl} />
         </aside>
       )}
 

@@ -8,10 +8,10 @@ Web-App für Rechnungen: PDFs laden, Rechnungsdatum und Rechnungssteller automat
 
 - **Hinzufügen** – PDFs auswählen oder hineinziehen. Die App liest den Text der PDF, bei E-Rechnungen (ZUGFeRD, Factur-X, XRechnung) die eingebetteten Daten und bei Scans per Texterkennung. Doppelte Rechnungen werden am Inhalt erkannt und übersprungen.
 - **Erkennung nach festen Regeln** – kein KI-Modell: Rechnungsdatum hinter „Rechnungsdatum“, „Rechnung vom“, „Datum“ … (Liefer-, Leistungs- und Fälligkeitsdaten zählen nicht), Rechnungssteller über Suchbegriffe, von denen genau einer passen muss. Was nicht eindeutig ist, landet in **Zu prüfen**.
-- **Rechnungen** – Ablage nach Jahr → Rechnungssteller oder Rechnungssteller → Jahr, Liste nach Monat oder Rechnungssteller gruppiert, Suche auch im Text der Rechnungen, PDF-Vorschau, Datum und Rechnungssteller von Hand korrigieren.
+- **Rechnungen** – Ablage nach Rechnungssteller (darunter nach Jahr filterbar), Liste nach Monat oder Rechnungssteller gruppiert, Suche auch im Text der Rechnungen, PDF-Vorschau, Datum und Rechnungssteller von Hand korrigieren.
 - **Rechnungssteller** – Regeln anlegen und bearbeiten, direkt aus dem Text einer Rechnung (mit Vorschlägen für USt-IdNr. und IBAN), `regeln.json` vom Mac übernehmen, „Zu prüfen“ mit neuen Regeln erneut prüfen.
-- **Mac-Ablage übernehmen** – am Mac den bisherigen Ablageordner wählen: Rechnungssteller = Ordnername, Datum = Anfang des Dateinamens (`2021-09-24_…` oder `20210924_…`).
-- **ZIP-Export** – Ordnerstruktur `Ablage/Jahr/Rechnungssteller/JJJJ-MM-TT_Rechnungssteller.pdf`.
+- **Mac-Ablage übernehmen** – am Mac den bisherigen Ablageordner wählen (mit oder ohne Jahresordner): Rechnungssteller = Ordnername, Datum = Anfang des Dateinamens (`2021-09-24_…` oder `20210924_…`).
+- **ZIP-Export** – Ordnerstruktur `Ablage/Rechnungssteller/JJJJ-MM-TT_Rechnungssteller.pdf`.
 - **iCloud-Abgleich** – gemeinsame, verschlüsselte Datei `rechnung-daten.enc.json` in iCloud Drive mit allen PDFs; beim Einlesen werden die Daten zusammengeführt (neue Rechnungen beider Geräte bleiben erhalten, die neuere Änderung gewinnt, Gelöschtes kommt nicht zurück). Gleiches Verfahren wie die Energie-App.
 - **Datensicherung** – Export als JSON mit allen PDFs, optional mit Passwort verschlüsselt (AES-256-GCM, PBKDF2 mit 200.000 Runden); gleiches Format wie Energie- und Finance-App.
 

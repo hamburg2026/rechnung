@@ -68,5 +68,5 @@ test('Dateinamen und Mac-Ablage', () => {
   assert.equal(ausAblagePfad('_Prüfen/x.pdf').sonder, '_Prüfen')
   const r = { datum: '2026-11-15', aussteller: 'Tele/kom' }
   assert.equal(ablageName(r), '2026-11-15_Tele kom.pdf')
-  assert.equal(ablageOrdner(r), '2026/Tele kom')
+  assert.equal(ablageOrdner(r), 'Tele kom')
 })

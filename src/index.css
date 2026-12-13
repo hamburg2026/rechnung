@@ -581,6 +581,7 @@ button.danger, .btn-ghost.danger { color: #b91c1c; }
 .ava { width: 34px; height: 34px; flex: none; border-radius: 9px; display: inline-grid; place-items: center; color: #fff; font-weight: 700; font-size: .9rem; }
 
 /* Ablage: Baum + Liste */
+.baum-titel { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); padding: .1rem .5rem .5rem; }
 .ablage-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .ablage-baum { position: sticky; top: 0; max-height: calc(100dvh - 7rem); overflow: auto; padding: 1rem; }
 .baum { margin-top: .25rem; }

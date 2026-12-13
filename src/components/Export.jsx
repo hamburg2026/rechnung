@@ -44,7 +44,7 @@ export default function Export() {
   return (
     <div className="module">
       <h2>Ablage als ZIP herunterladen</h2>
-      <p className="small">Erzeugt die gewohnte Ordnerstruktur <code>Ablage/Jahr/Rechnungssteller/JJJJ-MM-TT_Rechnungssteller.pdf</code> – zum Archivieren, für den Steuerberater oder als zusätzliche Sicherung. Das ZIP ist <strong>nicht verschlüsselt</strong>.</p>
+      <p className="small">Erzeugt die gewohnte Ordnerstruktur <code>Ablage/Rechnungssteller/JJJJ-MM-TT_Rechnungssteller.pdf</code> – zum Archivieren, für den Steuerberater oder als zusätzliche Sicherung. Das ZIP ist <strong>nicht verschlüsselt</strong>.</p>
       <div className="form-grid">
         <Field label="Zeitraum">
           <select value={jahr} onChange={(e) => setJahr(e.target.value)}>
