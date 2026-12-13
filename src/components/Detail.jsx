@@ -1,0 +1,150 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useData } from '../DataContext'
+import { pdfLaden } from '../db'
+import { ladePdf, seiteAufCanvas, liesPdf } from '../pdf'
+import { erkenne, ablageName, ablageOrdner } from '../erkennung'
+import { groesse } from '../daten'
+import { RegelEditor } from './Rechnungssteller'
+import { Field, RecCard, fmtDatum } from './ui'
+
+function PdfSeiten({ buffer }) {
+  const box = useRef(null)
+  const [fehler, setFehler] = useState(null)
+  const [seiten, setSeiten] = useState(0)
+  useEffect(() => {
+    if (!buffer) return
+    let aus = false, pdf
+    const el = box.current
+    el.innerHTML = ''
+    ;(async () => {
+      try {
+        pdf = await ladePdf(buffer)
+        setSeiten(pdf.numPages)
+        const breite = Math.max(300, el.clientWidth - 2)
+        for (let i = 1; i <= Math.min(pdf.numPages, 20) && !aus; i++) {
+          const seite = await pdf.getPage(i)
+          const basis = seite.getViewport({ scale: 1 })
+          const dpr = Math.min(window.devicePixelRatio || 1, 2)
+          const canvas = await seiteAufCanvas(seite, (breite / basis.width) * dpr)
+          canvas.style.width = '100%'
+          if (!aus) el.appendChild(canvas)
+          seite.cleanup()
+        }
+      } catch (e) { if (!aus) setFehler(e.message) }
+    })()
+    return () => { aus = true; pdf?.destroy() }
+  }, [buffer])
+  return (
+    <div className="pdf-seiten">
+      <div ref={box} />
+      {seiten > 20 && <p className="small muted">Es werden die ersten 20 von {seiten} Seiten angezeigt.</p>}
+      {fehler && <RecCard level="neutral">PDF kann nicht angezeigt werden: {fehler}</RecCard>}
+    </div>
+  )
+}
+
+export default function Detail({ id, onClose }) {
+  const { rechnungen, regeln, aendern, entfernen, texte, merkeText } = useData()
+  const r = rechnungen.find((x) => x.id === id)
+  const [buffer, setBuffer] = useState(undefined)
+  const [datum, setDatum] = useState(r?.datum || '')
+  const [aussteller, setAussteller] = useState(r?.aussteller || '')
+  const [regelOffen, setRegelOffen] = useState(false)
+  const [busy, setBusy] = useState(null)
+  const [meldung, setMeldung] = useState(null)
+  const namen = useMemo(() => [...new Set([...regeln.map((x) => x.name), ...rechnungen.map((x) => x.aussteller).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'de')), [regeln, rechnungen])
+
+  useEffect(() => { pdfLaden(id).then((b) => setBuffer(b || null)) }, [id])
+  useEffect(() => { setDatum(r?.datum || ''); setAussteller(r?.aussteller || '') }, [r?.datum, r?.aussteller])
+  useEffect(() => { const esc = (e) => e.key === 'Escape' && !regelOffen && onClose(); window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc) }, [onClose, regelOffen])
+
+  if (!r) return null
+  const geaendert = datum !== (r.datum || '') || aussteller.trim() !== (r.aussteller || '')
+  const name = r.status === 'sortiert' ? ablageName(r) : r.dateiname
+
+  function speichern() {
+    const a = aussteller.trim()
+    if (/[\\/:*?"<>|]/.test(a)) { setMeldung({ level: 'neutral', text: 'Im Rechnungssteller sind \\ / : * ? " < > | nicht erlaubt.' }); return }
+    const ok = !!(datum && a)
+    aendern(r.id, { datum: datum || null, aussteller: a || null, status: ok ? 'sortiert' : 'pruefen', manuell: true, hinweis: ok ? 'manuell zugeordnet' : 'Datum oder Rechnungssteller fehlt' })
+    setMeldung({ level: 'good', text: ok ? `Abgelegt als ${datum.slice(0, 4)}/${a}.` : 'Gespeichert – bleibt in „Zu prüfen“, bis Datum und Rechnungssteller eingetragen sind.' })
+  }
+
+  async function neuErkennen() {
+    setBusy('Lese Rechnung …'); setMeldung(null)
+    try {
+      const g = await liesPdf(buffer, setBusy)
+      await merkeText(r.id, g.text)
+      const e = erkenne(g, regeln)
+      aendern(r.id, { ...e, manuell: false, quelle: g.quelle, eDatum: g.eDatum, eAussteller: g.eAussteller })
+      setMeldung({ level: e.status === 'sortiert' ? 'good' : 'neutral', text: e.status === 'sortiert' ? `Erkannt: ${fmtDatum(e.datum)} · ${e.aussteller}` : `Nicht eindeutig: ${e.hinweis}` })
+    } catch (e) { setMeldung({ level: 'neutral', text: e.message }) } finally { setBusy(null) }
+  }
+
+  function herunterladen() {
+    const url = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }))
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  }
+  function oeffnen() {
+    const url = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }))
+    window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000)
+  }
+  async function loeschen() {
+    if (!confirm('Diese Rechnung löschen? Sie wird auch auf anderen Geräten gelöscht, sobald abgeglichen wird.')) return
+    await entfernen([r.id]); onClose()
+  }
+
+  return (
+    <div className="detail-schleier" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="detail" role="dialog" aria-label={name}>
+        <div className="detail-kopf">
+          <div style={{ minWidth: 0 }}>
+            <strong className="ellipsis">{r.status === 'sortiert' ? `${r.aussteller} · ${fmtDatum(r.datum)}` : r.dateiname}</strong>
+            <div className="small muted ellipsis">{r.status === 'sortiert' ? `${ablageOrdner(r)}/${name}` : 'Zu prüfen'} · {groesse(r.groesse)}</div>
+          </div>
+          <button className="btn-ghost" onClick={onClose} aria-label="Schließen">✕</button>
+        </div>
+        <div className="detail-inhalt">
+          <div className="detail-pdf">{buffer ? <PdfSeiten buffer={buffer} /> : <p className="muted small">{buffer === null ? 'PDF fehlt auf diesem Gerät – bitte über iCloud abgleichen.' : 'Lade …'}</p>}</div>
+          <div className="detail-seite">
+            {r.status === 'pruefen' && r.hinweis && <RecCard level="neutral">{r.hinweis}</RecCard>}
+            <div className="form-grid" style={{ marginTop: '0.75rem' }}>
+              <Field label="Rechnungsdatum"><input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} /></Field>
+              <Field label="Rechnungssteller">
+                <input list="aussteller-liste" value={aussteller} onChange={(e) => setAussteller(e.target.value)} placeholder="z. B. Telekom" />
+                <datalist id="aussteller-liste">{namen.map((n) => <option key={n} value={n} />)}</datalist>
+              </Field>
+            </div>
+            <div className="btn-row" style={{ marginTop: '0.75rem' }}>
+              <button onClick={speichern} disabled={!geaendert && r.status === 'sortiert'}>Speichern</button>
+              <button className="btn-secondary" onClick={() => setRegelOffen(true)}>Regel anlegen …</button>
+            </div>
+            <p className="field-hint" style={{ marginTop: '0.4rem' }}>„Regel anlegen“ sorgt dafür, dass künftige Rechnungen dieses Absenders automatisch erkannt werden.</p>
+            {meldung && <div style={{ marginTop: '0.75rem' }}><RecCard level={meldung.level}>{meldung.text}</RecCard></div>}
+            <h3 className="subhead">Datei</h3>
+            <div className="btn-row">
+              <button className="btn-secondary" onClick={herunterladen} disabled={!buffer}>⬇︎ Herunterladen</button>
+              <button className="btn-secondary" onClick={oeffnen} disabled={!buffer}>↗ Öffnen</button>
+              <button className="btn-secondary" onClick={neuErkennen} disabled={!buffer || !!busy}>↻ Neu erkennen</button>
+            </div>
+            {busy && <p className="small muted">⏳ {busy}</p>}
+            <table className="mini-table" style={{ marginTop: '0.75rem' }}><tbody>
+              <tr><td className="muted">Ursprünglicher Name</td><td className="ellipsis">{r.dateiname}</td></tr>
+              <tr><td className="muted">Gelesen über</td><td>{r.quelle || '–'}{r.eDatum || r.eAussteller ? ' · E-Rechnung' : ''}</td></tr>
+              <tr><td className="muted">Erkennung</td><td>{r.manuell ? 'manuell zugeordnet' : r.hinweis || '–'}</td></tr>
+              <tr><td className="muted">Hinzugefügt</td><td>{r.hinzugefuegt ? new Date(r.hinzugefuegt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '–'}</td></tr>
+            </tbody></table>
+            <div style={{ marginTop: '1rem' }}><button className="link danger" onClick={loeschen}>Rechnung löschen</button></div>
+          </div>
+        </div>
+      </div>
+      {regelOffen && (
+        <RegelEditor text={texte.get(r.id) || ''} eAussteller={r.eAussteller} vorschlagName={aussteller}
+          regel={regeln.find((x) => x.name === aussteller.trim())}
+          onClose={() => setRegelOffen(false)}
+          onGespeichert={(neu) => { if (r.status === 'pruefen') { const e = erkenne({ text: texte.get(r.id) || '', eDatum: r.eDatum, eAussteller: r.eAussteller }, regeln.filter((x) => x.id !== neu.id).concat(neu)); if (e.status === 'sortiert') { aendern(r.id, e); setMeldung({ level: 'good', text: `Mit der neuen Regel erkannt: ${fmtDatum(e.datum)} · ${e.aussteller}` }) } } }} />
+      )}
+    </div>
+  )
+}

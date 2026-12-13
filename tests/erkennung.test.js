@@ -1,0 +1,72 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { findeDatum, findeAussteller, erkenne, zeilenBilden, datumAusDateiname, ausAblagePfad, ablageName, ablageOrdner } from '../src/erkennung.js'
+
+const heute = new Date('2026-12-13')
+const regeln = [
+  { name: 'Telekom', suchbegriffe: ['Telekom Deutschland GmbH'] },
+  { name: 'Amazon', suchbegriffe: ['Amazon EU S.a.r.l.'] },
+  { name: 'Beispiel', suchbegriffe: ['Musterfirma GmbH', 'DE123456789'] },
+]
+
+test('Rechnungsdatum hinter Label, nicht Liefer- oder Fälligkeitsdatum', () => {
+  const t = 'Telekom Deutschland GmbH\nLieferdatum 01.11.2026\nKundennr. Rechnungsdatum\n4711 15.11.2026\nZahlbar bis 30.11.2026'
+  assert.deepEqual(findeDatum(t, heute).datum, '2026-11-15')
+})
+
+test('Datum in Worten und ISO-Format', () => {
+  assert.equal(findeDatum('Rechnung vom 7. Dezember 2025', heute).datum, '2025-12-07')
+  assert.equal(findeDatum('Invoice date: 2026-03-02', heute).datum, '2026-03-02')
+  assert.equal(findeDatum('Rechnung vom 3. März 2026', heute).datum, '2026-03-03')
+})
+
+test('„Datum“ allein zählt, „Lieferdatum“ und „Datum der Lieferung“ nicht', () => {
+  assert.equal(findeDatum('Lieferdatum 01.10.2026\nDatum: 03.10.2026', heute).datum, '2026-10-03')
+  assert.equal(findeDatum('Datum der Lieferung 01.10.2026\nDatum 05.10.2026', heute).datum, '2026-10-05')
+})
+
+test('ohne Label nur bei genau einem Datum', () => {
+  assert.equal(findeDatum('Irgendwas 12.06.2026 Betrag', heute).datum, '2026-06-12')
+  assert.equal(findeDatum('Von 01.06.2026 bis 30.06.2026', heute).datum, null)
+})
+
+test('ungültige und zukünftige Daten werden ignoriert', () => {
+  assert.equal(findeDatum('Rechnungsdatum 31.02.2026', heute).datum, null)
+  assert.equal(findeDatum('Rechnungsdatum 01.01.2099', heute).datum, null)
+  assert.equal(findeDatum('Rechnungsdatum 123.11.2026', heute).datum, null)
+})
+
+test('Rechnungssteller: genau eine Regel', () => {
+  assert.equal(findeAussteller('TELEKOM  Deutschland\nGmbH', regeln).aussteller, 'Telekom')
+  assert.equal(findeAussteller('USt-IdNr. DE 123456789', regeln).aussteller, 'Beispiel')
+  assert.equal(findeAussteller('Telekom Deutschland GmbH und Musterfirma GmbH', regeln).aussteller, null)
+  assert.equal(findeAussteller('Unbekannte AG', regeln).aussteller, null)
+})
+
+test('erkenne: E-Rechnung hat Vorrang und wird auf Kurznamen abgebildet', () => {
+  const r = erkenne({ text: 'ohne Datum', eDatum: '2026-06-12', eAussteller: 'Musterfirma GmbH' }, regeln, heute)
+  assert.deepEqual([r.datum, r.aussteller, r.status], ['2026-06-12', 'Beispiel', 'sortiert'])
+  assert.equal(erkenne({ text: 'Telekom Deutschland GmbH' }, regeln, heute).status, 'pruefen')
+})
+
+test('Zeilen aus pdf.js-Stücken: Label und Wert in einer Zeile, Wortteile zusammen', () => {
+  const t = zeilenBilden([
+    { x: 300, y: 700, w: 60, h: 10, s: '15.11.2026' },
+    { x: 50, y: 700.5, w: 40, h: 10, s: 'Rechn' },
+    { x: 90, y: 700.5, w: 50, h: 10, s: 'ungsdatum' },
+    { x: 50, y: 750, w: 120, h: 14, s: 'Telekom Deutschland GmbH' },
+  ])
+  assert.equal(t, 'Telekom Deutschland GmbH\nRechnungsdatum  15.11.2026')
+})
+
+test('Dateinamen und Mac-Ablage', () => {
+  assert.equal(datumAusDateiname('20210924_Apple.pdf'), '2021-09-24')
+  assert.equal(datumAusDateiname('2021-09-24 Stadtwerke.pdf'), '2021-09-24')
+  assert.equal(datumAusDateiname('202109_iphone13.pdf'), null)
+  assert.deepEqual(ausAblagePfad('2021/Apple/Scan.pdf'), { datei: 'Scan.pdf', datum: null, aussteller: 'Apple', jahr: '2021', sonder: null })
+  assert.equal(ausAblagePfad('2025/2025-03-01_Apple.pdf').aussteller, null)
+  assert.equal(ausAblagePfad('_Prüfen/x.pdf').sonder, '_Prüfen')
+  const r = { datum: '2026-11-15', aussteller: 'Tele/kom' }
+  assert.equal(ablageName(r), '2026-11-15_Tele kom.pdf')
+  assert.equal(ablageOrdner(r), '2026/Tele kom')
+})

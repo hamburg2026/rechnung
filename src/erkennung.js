@@ -1,0 +1,195 @@
+// Feste Regeln zum Erkennen von Rechnungsdatum und Rechnungssteller.
+// Kein KI-Modell: gleicher Text + gleiche Regeln → gleiches Ergebnis.
+// Bewusst ohne Lookbehind-Regex, damit auch ältere iPhones/iPads die App laden.
+
+export const MONATE = {
+  januar: 1, jan: 1, jänner: 1, februar: 2, feb: 2, märz: 3, maerz: 3, mär: 3, mrz: 3,
+  april: 4, apr: 4, mai: 5, juni: 6, jun: 6, juli: 7, jul: 7, august: 8, aug: 8,
+  september: 9, sep: 9, sept: 9, oktober: 10, okt: 10, november: 11, nov: 11, dezember: 12, dez: 12,
+  january: 1, february: 2, march: 3, may: 5, june: 6, july: 7, october: 10, oct: 10, december: 12, dec: 12,
+}
+const MON = Object.keys(MONATE).sort((a, b) => b.length - a.length).join('|')
+
+const DATUM_MUSTER = [
+  { re: /(\d{1,2})\s?\.\s?(\d{1,2})\s?\.\s?(\d{4}|\d{2})/g, teile: (m) => [m[3], m[2], m[1]] }, // 15.11.2026
+  { re: /(\d{4})-(\d{2})-(\d{2})/g, teile: (m) => [m[1], m[2], m[3]] },                          // 2026-11-15
+  { re: /(\d{1,2})\/(\d{1,2})\/(\d{4})/g, teile: (m) => [m[3], m[2], m[1]] },                   // 15/11/2026
+  { re: new RegExp(`(\\d{1,2})\\.?\\s+(${MON})\\.?\\s+(\\d{4})`, 'giu'),                          // 15. November 2026
+    teile: (m) => [m[3], MONATE[m[2].toLowerCase().replace(/\.$/, '')], m[1]] },
+]
+
+// Reihenfolge = Priorität. Liefer-, Leistungs- und Fälligkeitsdaten zählen bewusst nicht.
+const DATUM_LABELS = [
+  /Rechnungs[-\s]?datum/gi,
+  /Datum\s+der\s+Rechnung/gi,
+  /Rechnung\s+vom/gi,
+  /Beleg[-\s]?datum/gi,
+  /Ausstellungs[-\s]?datum/gi,
+  /Invoice\s+date/gi,
+  /Date\s+of\s+issue/gi,
+  { re: /Datum(?!\s*der\s+(Lieferung|Leistung))/gi, alleinstehend: true },
+]
+
+const istZiffer = (c) => c >= '0' && c <= '9'
+const WORTZEICHEN = /[\p{L}\p{N}_-]/u
+
+function gueltigesDatum(j, m, t, heute = new Date()) {
+  j = Number(j); m = Number(m); t = Number(t)
+  if (j < 100) j += 2000
+  if (!(m >= 1 && m <= 12 && t >= 1 && t <= 31)) return null
+  const d = new Date(Date.UTC(j, m - 1, t))
+  if (d.getUTCMonth() !== m - 1) return null // 31.02. usw.
+  if (j < 2000 || j > heute.getFullYear() + 1) return null
+  return `${j}-${String(m).padStart(2, '0')}-${String(t).padStart(2, '0')}`
+}
+
+function datumsTreffer(text, heute) {
+  const out = []
+  for (const { re, teile } of DATUM_MUSTER) {
+    re.lastIndex = 0
+    let m
+    while ((m = re.exec(text))) {
+      const vor = text[m.index - 1], nach = text[m.index + m[0].length]
+      if ((vor && istZiffer(vor)) || (nach && istZiffer(nach) && re !== DATUM_MUSTER[3].re)) continue
+      const [j, mo, t] = teile(m)
+      const d = gueltigesDatum(j, mo, t, heute)
+      if (d) out.push({ pos: m.index, datum: d })
+    }
+  }
+  return out.sort((a, b) => a.pos - b.pos)
+}
+
+export const erstesDatum = (text, heute) => datumsTreffer(text, heute)[0]?.datum || null
+
+export function findeDatum(text, heute = new Date()) {
+  for (const label of DATUM_LABELS) {
+    const re = label.re || label
+    re.lastIndex = 0
+    let m
+    while ((m = re.exec(text))) {
+      if (label.alleinstehend) {
+        const vor = text[m.index - 1]
+        if (vor && WORTZEICHEN.test(vor)) continue
+      }
+      const ende = m.index + m[0].length
+      const fenster = text.slice(ende, ende + 120).split('\n').slice(0, 2).join('\n')
+      const d = erstesDatum(fenster, heute)
+      if (d) return { datum: d, hinweis: `Label „${m[0].trim()}“` }
+    }
+  }
+  const alle = new Set(datumsTreffer(text, heute).map((t) => t.datum))
+  if (alle.size === 1) return { datum: [...alle][0], hinweis: 'einziges Datum im Dokument' }
+  return { datum: null, hinweis: `kein Rechnungsdatum gefunden (${alle.size} Daten im Text)` }
+}
+
+export const norm = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
+
+export function findeAussteller(text, regeln) {
+  const t = norm(text), tOhne = t.replace(/ /g, '')
+  const treffer = []
+  for (const r of regeln) {
+    if (r.suchbegriffe.some((b) => { const n = norm(b); return n && (t.includes(n) || tOhne.includes(n.replace(/ /g, ''))) })) {
+      treffer.push(r.name)
+    }
+  }
+  if (treffer.length === 1) return { aussteller: treffer[0], hinweis: 'Regel' }
+  if (treffer.length > 1) return { aussteller: null, hinweis: `mehrere Regeln passen: ${treffer.join(', ')}` }
+  return { aussteller: null, hinweis: 'kein bekannter Rechnungssteller – unter „Rechnungssteller“ eine Regel anlegen' }
+}
+
+// Verkäufername aus einer E-Rechnung auf den Kurznamen einer Regel abbilden
+export function ausstellerAusName(name, regeln) {
+  const n = norm(name)
+  for (const r of regeln) if (r.suchbegriffe.some((b) => { const x = norm(b); return x && (n.includes(x) || x.includes(n)) })) return r.name
+  return String(name).trim()
+}
+
+// Gesamtentscheidung aus Text und ggf. E-Rechnungs-Daten
+export function erkenne({ text = '', eDatum = null, eAussteller = null }, regeln, heute = new Date()) {
+  const hinweise = []
+  let datum = eDatum, aussteller = null
+  if (eDatum) hinweise.push('Datum aus E-Rechnung')
+  if (eAussteller) { aussteller = ausstellerAusName(eAussteller, regeln); hinweise.push('Rechnungssteller aus E-Rechnung') }
+  if (!datum) { const r = findeDatum(text, heute); datum = r.datum; hinweise.push(r.hinweis) }
+  if (!aussteller) { const r = findeAussteller(text, regeln); aussteller = r.aussteller; hinweise.push(r.hinweis) }
+  return { datum, aussteller, status: datum && aussteller ? 'sortiert' : 'pruefen', hinweis: hinweise.join('; ') }
+}
+
+// --- Textzeilen aus Positionsangaben bilden (pdf.js) ------------------------
+// stuecke: { x, y (von unten), w, h, s }
+export function zeilenBilden(stuecke) {
+  const zeilen = []
+  for (const st of [...stuecke].filter((s) => s.s && s.s.trim()).sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const z = zeilen[zeilen.length - 1]
+    if (z && Math.abs(z.y - st.y) < Math.max(st.h, z.h, 1) * 0.6) z.teile.push(st)
+    else zeilen.push({ y: st.y, h: st.h, teile: [st] })
+  }
+  return zeilen.map((z) => {
+    const t = z.teile.sort((a, b) => a.x - b.x)
+    let out = '', ende = null
+    for (const s of t) {
+      if (ende !== null) {
+        const luecke = s.x - ende
+        if (luecke > Math.max(s.h, 4) * 1.5) out += '  '
+        else if (luecke > Math.max(s.h, 4) * 0.15 && !out.endsWith(' ') && !s.s.startsWith(' ')) out += ' '
+      }
+      out += s.s
+      ende = s.x + (s.w || 0)
+    }
+    return out.replace(/[ \t]+$/, '')
+  }).join('\n')
+}
+
+// --- E-Rechnung (ZUGFeRD / Factur-X / XRechnung) ----------------------------
+const kompaktDatum = (t) => {
+  const s = String(t || '').trim()
+  const m = s.match(/^(\d{4})-?(\d{2})-?(\d{2})/)
+  return m ? gueltigesDatum(m[1], m[2], m[3], new Date(9999, 0, 1)) : null
+}
+
+export function eRechnungAusDokument(doc) {
+  const alle = (name) => Array.from(doc.getElementsByTagNameNS('*', name))
+  const root = doc.documentElement
+  if (!root) return { eDatum: null, eAussteller: null }
+  if (root.localName === 'CrossIndustryInvoice') {
+    const dt = alle('IssueDateTime')[0]
+    const ds = dt && Array.from(dt.getElementsByTagNameNS('*', 'DateTimeString'))[0]
+    const seller = alle('SellerTradeParty')[0]
+    const name = seller && Array.from(seller.childNodes).find((n) => n.localName === 'Name')
+    return { eDatum: kompaktDatum(ds?.textContent), eAussteller: name?.textContent?.trim() || null }
+  }
+  const issue = Array.from(root.childNodes).find((n) => n.localName === 'IssueDate')
+  const sup = alle('AccountingSupplierParty')[0]
+  let name = null
+  if (sup) {
+    const reg = Array.from(sup.getElementsByTagNameNS('*', 'RegistrationName'))[0] || Array.from(sup.getElementsByTagNameNS('*', 'Name'))[0]
+    name = reg?.textContent?.trim() || null
+  }
+  return { eDatum: kompaktDatum(issue?.textContent), eAussteller: name }
+}
+
+// --- Dateinamen und Ablage --------------------------------------------------
+// Datum am Dateianfang: 2026-11-15_Telekom.pdf oder 20261115_Telekom.pdf
+export function datumAusDateiname(name) {
+  const m = String(name).replace(/\.pdf$/i, '').match(/^(\d{4})-?(\d{2})-?(\d{2})(?:[_\- ]|$)/)
+  return m ? gueltigesDatum(m[1], m[2], m[3], new Date(9999, 0, 1)) : null
+}
+
+// Aus einem Pfad innerhalb der Mac-Ablage (z. B. "2021/Apple/20210924_x.pdf", ohne den Ablageordner selbst):
+// Rechnungssteller = Ordnername, Datum = Dateianfang, Jahr ersatzweise aus dem Jahresordner.
+export function ausAblagePfad(pfad) {
+  const teile = String(pfad).split('/').filter(Boolean)
+  const datei = teile.pop() || ''
+  const istJahr = (t) => /^(19|20)\d{2}$/.test(t)
+  const sonder = teile.find((t) => t.startsWith('_')) || null
+  const aussteller = [...teile].reverse().find((t) => !istJahr(t) && !t.startsWith('_')) || null
+  const jahr = [...teile].reverse().find(istJahr) || null
+  return { datei, datum: datumAusDateiname(datei), aussteller, jahr, sonder }
+}
+
+export function sicher(name) {
+  return String(name || '').replace(/[\\/:*?"<>|\n\r\t]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[ .]+|[ .]+$/g, '').slice(0, 80) || 'Unbekannt'
+}
+
+export const ablageName = (r) => `${r.datum}_${sicher(r.aussteller)}.pdf`
+export const ablageOrdner = (r) => `${r.datum.slice(0, 4)}/${sicher(r.aussteller)}`

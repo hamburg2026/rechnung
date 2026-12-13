@@ -1,0 +1,150 @@
+import { useMemo, useState } from 'react'
+import { useData } from '../DataContext'
+import { useAktionen } from '../aktionen'
+import { groesse } from '../daten'
+import { Ava, Empty, fmtDatum, MONATE } from './ui'
+import Detail from './Detail'
+
+const merk = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch { return null } }
+const jahrVon = (r) => r.datum?.slice(0, 4) || null
+
+// Baum: Jahr → Rechnungssteller oder Rechnungssteller → Jahr
+function Baum({ liste, art, wahl, onWahl }) {
+  const knoten = useMemo(() => {
+    const m = new Map()
+    for (const r of liste) {
+      if (r.status !== 'sortiert') continue
+      const [a, b] = art === 'jahr' ? [jahrVon(r), r.aussteller] : [r.aussteller, jahrVon(r)]
+      if (!m.has(a)) m.set(a, new Map())
+      m.get(a).set(b, (m.get(a).get(b) || 0) + 1)
+    }
+    const sortA = art === 'jahr' ? (x, y) => y[0].localeCompare(x[0]) : (x, y) => x[0].localeCompare(y[0], 'de')
+    const sortB = art === 'jahr' ? (x, y) => x[0].localeCompare(y[0], 'de') : (x, y) => y[0].localeCompare(x[0])
+    return [...m.entries()].sort(sortA).map(([k, sub]) => ({ k, n: [...sub.values()].reduce((s, x) => s + x, 0), kinder: [...sub.entries()].sort(sortB) }))
+  }, [liste, art])
+  const [offen, setOffen] = useState(() => new Set())
+  const istGewaehlt = (a, b) => (art === 'jahr' ? wahl.jahr === a && wahl.aussteller === b : wahl.aussteller === a && wahl.jahr === b)
+  const waehle = (a, b) => onWahl(art === 'jahr' ? { jahr: a, aussteller: b } : { aussteller: a, jahr: b })
+  if (!knoten.length) return <p className="small muted">Noch nichts abgelegt.</p>
+  return (
+    <div className="baum">
+      {knoten.map(({ k, n, kinder }) => {
+        const auf = offen.has(k) || (art === 'jahr' ? wahl.jahr === k : wahl.aussteller === k)
+        return (
+          <div key={k}>
+            <button className={`baum-eintrag${istGewaehlt(k, null) ? ' aktiv' : ''}`} onClick={() => { waehle(k, null); setOffen((s) => new Set(s).add(k)) }}>
+              <span className={`pfeil${auf ? ' auf' : ''}`} onClick={(e) => { e.stopPropagation(); setOffen((s) => { const t = new Set(s); auf ? t.delete(k) : t.add(k); return t }) }}>▶</span>
+              <span className="baum-name">{k}</span><span className="baum-zahl">{n}</span>
+            </button>
+            {auf && <div className="baum-kinder">{kinder.map(([b, m]) => (
+              <button key={b} className={`baum-eintrag${istGewaehlt(k, b) ? ' aktiv' : ''}`} onClick={() => waehle(k, b)}>
+                <span className="baum-name">{b}</span><span className="baum-zahl">{m}</span>
+              </button>))}</div>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export default function Rechnungen({ params = {}, nurPruefen = false }) {
+  const { rechnungen, texte, zuPruefen } = useData()
+  const { erneutPruefen } = useAktionen()
+  const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null })
+  const [suche, setSuche] = useState('')
+  const [baumArt, setBaumArt] = useState(() => merk('baumArt') || 'jahr')
+  const [gruppe, setGruppe] = useState(() => merk('listeGruppe') || 'monat')
+  const [offen, setOffen] = useState(params.id || null)
+  const [pruefStatus, setPruefStatus] = useState(null)
+
+  const basis = useMemo(() => rechnungen.filter((r) => (nurPruefen ? r.status === 'pruefen' : true)), [rechnungen, nurPruefen])
+  const jahre = useMemo(() => [...new Set(basis.map(jahrVon).filter(Boolean))].sort().reverse(), [basis])
+  const aussteller = useMemo(() => [...new Set(basis.map((r) => r.aussteller).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [basis])
+
+  const liste = useMemo(() => {
+    const q = suche.trim().toLowerCase()
+    let l = basis.filter((r) => (!wahl.jahr || jahrVon(r) === wahl.jahr) && (!wahl.aussteller || r.aussteller === wahl.aussteller))
+    if (q) l = l.filter((r) => [r.aussteller, r.dateiname, fmtDatum(r.datum), r.datum].some((x) => x && x.toLowerCase().includes(q)) || (texte.get(r.id) || '').toLowerCase().includes(q))
+    const nachA = gruppe === 'aussteller' && !wahl.aussteller
+    return l.sort(nachA
+      ? (a, b) => (a.aussteller ? 0 : 1) - (b.aussteller ? 0 : 1) || (a.aussteller || '').localeCompare(b.aussteller || '', 'de') || (b.datum || '').localeCompare(a.datum || '')
+      : (a, b) => (b.datum || '0').localeCompare(a.datum || '0') || (b.hinzugefuegt || 0) - (a.hinzugefuegt || 0))
+  }, [basis, wahl, suche, texte, gruppe])
+
+  const gruppeVon = (r) => (gruppe === 'aussteller' && !wahl.aussteller
+    ? r.aussteller || 'Ohne Rechnungssteller'
+    : r.datum ? `${MONATE[+r.datum.slice(5, 7) - 1]} ${r.datum.slice(0, 4)}` : 'Ohne Datum')
+
+  const titel = nurPruefen ? 'Zu prüfen' : [wahl.aussteller, wahl.jahr].filter(Boolean).join(' · ') || 'Alle Rechnungen'
+  let letzte = null
+
+  return (
+    <div className={nurPruefen ? '' : 'ablage-layout'}>
+      {!nurPruefen && (
+        <aside className="ablage-baum module">
+          <div className="seg-mini">
+            {[['jahr', 'Jahr'], ['aussteller', 'Rechnungssteller']].map(([k, l]) => (
+              <button key={k} className={baumArt === k ? 'an' : ''} onClick={() => { setBaumArt(k); merk('baumArt', k) }}>{l}</button>
+            ))}
+          </div>
+          <button className={`baum-eintrag${!wahl.jahr && !wahl.aussteller ? ' aktiv' : ''}`} onClick={() => setWahl({ jahr: null, aussteller: null })}>
+            <span className="baum-name">Alle Rechnungen</span><span className="baum-zahl">{basis.length}</span>
+          </button>
+          <Baum liste={basis} art={baumArt} wahl={wahl} onWahl={setWahl} />
+        </aside>
+      )}
+
+      <div className="module ablage-liste">
+        {nurPruefen && (
+          <div className="banner">
+            <span>{pruefStatus || 'Hier landen Rechnungen, bei denen Datum oder Rechnungssteller nicht eindeutig erkannt wurde. Öffnen, eintragen oder eine Regel anlegen.'}</span>
+            {zuPruefen > 0 && <button disabled={pruefStatus?.startsWith('Prüfe')} onClick={async () => { const r = await erneutPruefen(setPruefStatus); setPruefStatus(`Fertig: ${r.sortiert} von ${r.geprueft} jetzt abgelegt.`) }}>↻ Mit aktuellen Regeln erneut prüfen</button>}
+          </div>
+        )}
+        <div className="liste-kopf">
+          <h2>{titel} <span className="small muted">{liste.length}</span></h2>
+          <input className="suchfeld" type="search" placeholder="Suchen – auch im Text der Rechnungen" value={suche} onChange={(e) => setSuche(e.target.value)} />
+        </div>
+        {!nurPruefen && (
+          <div className="filter-mobil">
+            <select value={wahl.jahr || ''} onChange={(e) => setWahl({ ...wahl, jahr: e.target.value || null })}>
+              <option value="">Alle Jahre</option>{jahre.map((j) => <option key={j}>{j}</option>)}
+            </select>
+            <select value={wahl.aussteller || ''} onChange={(e) => setWahl({ ...wahl, aussteller: e.target.value || null })}>
+              <option value="">Alle Rechnungssteller</option>{aussteller.map((a) => <option key={a}>{a}</option>)}
+            </select>
+          </div>
+        )}
+        {!nurPruefen && !wahl.aussteller && (
+          <div className="seg-mini rechts">
+            {[['monat', 'Nach Monat'], ['aussteller', 'Nach Rechnungssteller']].map(([k, l]) => (
+              <button key={k} className={gruppe === k ? 'an' : ''} onClick={() => { setGruppe(k); merk('listeGruppe', k) }}>{l}</button>
+            ))}
+          </div>
+        )}
+        {liste.length === 0 ? <Empty>{suche ? `Keine Treffer für „${suche}“.` : nurPruefen ? 'Nichts zu prüfen – alles abgelegt. 🎉' : 'Keine Rechnungen. Über „Hinzufügen“ geht es los.'}</Empty> : (
+          <div className="zeilen">
+            {liste.map((r) => {
+              const g = gruppeVon(r), kopf = g !== letzte ? (letzte = g) : null
+              return (
+                <div key={r.id}>
+                  {kopf && <div className="gruppe">{kopf}</div>}
+                  <button className={`zeile${offen === r.id ? ' aktiv' : ''}`} onClick={() => setOffen(r.id)}>
+                    <Ava name={r.aussteller} status={r.status} />
+                    <span className="zeile-text">
+                      <strong className="ellipsis">{r.aussteller || r.dateiname}{r.status === 'pruefen' && <span className="badge badge-warn">zu prüfen</span>}</strong>
+                      <span className="small muted ellipsis">{r.status === 'pruefen' ? r.hinweis : r.dateiname}</span>
+                    </span>
+                    <span className="zeile-datum">{fmtDatum(r.datum)}</span>
+                    <span className="zeile-groesse small muted">{groesse(r.groesse)}</span>
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+      {offen && <Detail id={offen} onClose={() => setOffen(null)} />}
+    </div>
+  )
+}
