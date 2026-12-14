@@ -97,6 +97,21 @@ export function findeAussteller(text, regeln) {
   return { aussteller: null, hinweis: 'kein bekannter Rechnungssteller – unter „Rechnungssteller“ eine Regel anlegen' }
 }
 
+// Suchbegriffe für einen von Hand vergebenen Rechnungssteller aus dem Text seiner Rechnungen ableiten:
+// der Name selbst, wenn er im Text steht, und USt-IdNr., die auf mindestens der Hälfte der Rechnungen stehen.
+// Keine IBAN – auf Lastschrift-Rechnungen steht dort oft die eigene.
+export function suchbegriffeVorschlagen(name, texte) {
+  const mitText = texte.filter((t) => t && t.replace(/\s/g, '').length >= 40)
+  const out = []
+  const n = norm(name)
+  if (n.length >= 4 && mitText.some((t) => norm(t).includes(n))) out.push(String(name).trim())
+  const zaehler = new Map()
+  for (const t of mitText) for (const u of new Set((t.match(/\bDE ?\d{9}\b/g) || []).map((x) => x.replace(' ', '')))) zaehler.set(u, (zaehler.get(u) || 0) + 1)
+  for (const [u, k] of zaehler) if (k >= Math.ceil(mitText.length / 2)) out.push(u)
+  return out
+}
+export const autoRegelId = (name) => `auto-${norm(name).replace(/[^\p{L}\p{N}]+/gu, '-')}`
+
 // Verkäufername aus einer E-Rechnung auf den Kurznamen einer Regel abbilden
 export function ausstellerAusName(name, regeln) {
   const n = norm(name)

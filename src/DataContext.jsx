@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo } 
 import { lsGet } from './lsGet'
 import { stampChanges } from './sync'
 import { alleTexte, textSpeichern, loeschen } from './db'
+import { suchbegriffeVorschlagen, autoRegelId, findeAussteller } from './erkennung'
 
 const Ctx = createContext(null)
 
@@ -35,8 +36,9 @@ export function DataProvider({ children }) {
   const [regeln, setRegeln] = useCollection('regeln')
   const [settingsRaw, setSettingsRaw] = useState(() => lsGet('settings', {}))
   const [texte, setTexte] = useState(() => new Map())
+  const [texteGeladen, setTexteGeladen] = useState(false)
 
-  useEffect(() => { alleTexte().then(setTexte).catch(() => {}) }, [])
+  useEffect(() => { alleTexte().then(setTexte).catch(() => {}).finally(() => setTexteGeladen(true)) }, [])
 
   // nurLokal: z. B. Gerätename – wird nicht abgeglichen und zählt nicht als Änderung
   const setSettings = useCallback((s, { nurLokal = false } = {}) => {
@@ -59,11 +61,51 @@ export function DataProvider({ children }) {
     setTexte((m) => { const n = new Map(m); ids.forEach((id) => n.delete(id)); return n })
   }, [setRechnungen])
 
+  // Von Hand vergebenen Rechnungssteller in die Liste übernehmen bzw. dessen Suchbegriffe ergänzen,
+  // damit künftige Rechnungen automatisch erkannt werden. Die Liste wird mit abgeglichen.
+  const ausstellerLernen = useCallback((name, text) => {
+    name = String(name || '').trim()
+    if (!name) return null
+    const l = lsGet('regeln', [])
+    const vorhanden = l.find((r) => r.name.toLowerCase() === name.toLowerCase())
+    const vorschlag = suchbegriffeVorschlagen(name, [text || ''])
+    if (!vorhanden) {
+      setRegeln([...l, { id: autoRegelId(name), name, suchbegriffe: vorschlag, auto: true }].sort((a, b) => a.name.localeCompare(b.name, 'de')))
+      return { neu: true, suchbegriffe: vorschlag }
+    }
+    if (findeAussteller(text || '', [vorhanden]).aussteller) return null // erkennt die Rechnung schon
+    const dazu = vorschlag.filter((b) => !vorhanden.suchbegriffe.some((x) => x.toLowerCase() === b.toLowerCase()))
+    if (!dazu.length) return null
+    setRegeln(l.map((r) => (r.id === vorhanden.id ? { ...r, suchbegriffe: [...r.suchbegriffe, ...dazu] } : r)))
+    return { neu: false, suchbegriffe: dazu }
+  }, [setRegeln])
+
+  // Rechnungssteller, die an Rechnungen stehen (z. B. aus Ordnern der Mac-Ablage oder von anderen Geräten),
+  // aber in der Liste fehlen, einmalig nachtragen – mit Suchbegriffen aus ihren Rechnungen.
+  useEffect(() => {
+    if (!texteGeladen) return
+    const bekannt = new Set(regeln.map((r) => r.name.toLowerCase()))
+    const fehlend = new Map()
+    for (const r of rechnungen) {
+      if (r.status !== 'sortiert' || !r.aussteller || bekannt.has(r.aussteller.toLowerCase())) continue
+      const k = r.aussteller.toLowerCase()
+      if (!fehlend.has(k)) fehlend.set(k, { name: r.aussteller, texte: [] })
+      fehlend.get(k).texte.push(texte.get(r.id) || '')
+    }
+    if (!fehlend.size) return
+    const neu = [...fehlend.values()].map((f) => ({ id: autoRegelId(f.name), name: f.name, suchbegriffe: suchbegriffeVorschlagen(f.name, f.texte), auto: true }))
+    setRegeln((l) => {
+      const da = new Set(l.map((r) => r.name.toLowerCase()))
+      const add = neu.filter((n) => !da.has(n.name.toLowerCase()))
+      return add.length ? [...l, ...add].sort((a, b) => a.name.localeCompare(b.name, 'de')) : l
+    })
+  }, [rechnungen, regeln, texte, texteGeladen, setRegeln])
+
   const zuPruefen = useMemo(() => rechnungen.filter((r) => r.status === 'pruefen').length, [rechnungen])
 
   const value = {
     rechnungen, setRechnungen, regeln, setRegeln, settings: settingsRaw, setSettings,
-    texte, merkeText, aendern, entfernen, zuPruefen,
+    texte, merkeText, aendern, entfernen, zuPruefen, ausstellerLernen,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

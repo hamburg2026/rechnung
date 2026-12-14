@@ -502,6 +502,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .badge { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; background: var(--color-bg); color: var(--color-primary); border: 1px solid var(--color-primary); }
 .badge-warn { color: #92400e; border-color: #d97706; background: #fffbeb; }
+.badge-info { color: #1e40af; border-color: #93c5fd; background: #eff6ff; }
+.regel-karte .badge { margin-left: .4rem; vertical-align: 1px; }
 tr.row-current td { background: var(--color-bg); }
 
 .rec { border-radius: 10px; padding: 0.8rem 1rem; font-size: 0.95rem; line-height: 1.45; }

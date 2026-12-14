@@ -93,3 +93,14 @@ test('allgemeines Label nur, wenn kein eindeutiges da ist; nichts gefunden → n
   assert.equal(findeBetrag('Vielen Dank für Ihren Einkauf').betrag, null)
   assert.equal(findeBetrag('Steuersatz Summe 19,00 %').betrag, null)
 })
+
+import { suchbegriffeVorschlagen, autoRegelId } from '../src/erkennung.js'
+
+test('Suchbegriffe aus manueller Zuordnung ableiten', () => {
+  const t1 = 'Hausverwaltung Schulz GmbH\nUSt-IdNr. DE 811234567\nIhre IBAN DE02120300000000202051\nBetrag 300,00 EUR bitte überweisen'
+  const t2 = 'Hausverwaltung Schulz GmbH\nUSt-IdNr. DE811234567\nNebenkostenabrechnung 2026 und weiterer Text'
+  assert.deepEqual(suchbegriffeVorschlagen('Hausverwaltung Schulz', [t1, t2]), ['Hausverwaltung Schulz', 'DE811234567'])
+  assert.deepEqual(suchbegriffeVorschlagen('Schulz HV', [t1]), ['DE811234567'])
+  assert.deepEqual(suchbegriffeVorschlagen('ABC', ['']), [])
+  assert.equal(autoRegelId('Stadtwerke  Bonn'), autoRegelId('stadtwerke bonn'))
+})

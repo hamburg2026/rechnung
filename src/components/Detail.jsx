@@ -45,7 +45,7 @@ function PdfSeiten({ buffer }) {
 }
 
 export default function Detail({ id, onClose }) {
-  const { rechnungen, regeln, aendern, entfernen, texte, merkeText } = useData()
+  const { rechnungen, regeln, aendern, entfernen, texte, merkeText, ausstellerLernen } = useData()
   const r = rechnungen.find((x) => x.id === id)
   const [buffer, setBuffer] = useState(undefined)
   const [datum, setDatum] = useState(r?.datum || '')
@@ -69,16 +69,26 @@ export default function Detail({ id, onClose }) {
   const name = r.status === 'sortiert' ? ablageName(r) : r.dateiname
 
   function speichern() {
-    const a = aussteller.trim()
+    let a = aussteller.trim()
     if (/[\\/:*?"<>|]/.test(a)) { setMeldung({ level: 'neutral', text: 'Im Rechnungssteller sind \\ / : * ? " < > | nicht erlaubt.' }); return }
     if (Number.isNaN(betragNeu)) { setMeldung({ level: 'neutral', text: 'Der Betrag ist keine gültige Zahl (z. B. 39,95).' }); return }
+    // gleiche Schreibweise wie in der Liste der Rechnungssteller verwenden
+    const regel = regeln.find((x) => x.name.toLowerCase() === a.toLowerCase())
+    if (regel) a = regel.name
     const ok = !!(datum && a)
     const zuordnungGeaendert = datum !== (r.datum || '') || a !== (r.aussteller || '')
     aendern(r.id, {
       ...(zuordnungGeaendert || r.status !== 'sortiert' ? { datum: datum || null, aussteller: a || null, status: ok ? 'sortiert' : 'pruefen', manuell: true, hinweis: ok ? 'manuell zugeordnet' : 'Datum oder Rechnungssteller fehlt' } : {}),
       ...(betragGeaendert ? { betrag: betragNeu, betragQuelle: betragNeu == null ? null : 'manuell' } : {}),
     })
-    setMeldung({ level: 'good', text: ok ? `Abgelegt als ${datum.slice(0, 4)}/${a}.` : 'Gespeichert – bleibt in „Zu prüfen“, bis Datum und Rechnungssteller eingetragen sind.' })
+    let gelernt = ''
+    if (a && a !== (r.aussteller || '')) {
+      const g = ausstellerLernen(a, texte.get(r.id) || '')
+      if (g?.neu) gelernt = g.suchbegriffe.length ? ` „${a}“ wurde als Rechnungssteller angelegt (erkennt künftig: ${g.suchbegriffe.join(', ')}).` : ` „${a}“ wurde als Rechnungssteller angelegt – ohne Suchbegriff, weil auf der Rechnung nichts Eindeutiges stand. Unter „Rechnungssteller“ ergänzen.`
+      else if (g) gelernt = ` Suchbegriffe von „${a}“ ergänzt: ${g.suchbegriffe.join(', ')}.`
+    }
+    setAussteller(a)
+    setMeldung({ level: 'good', text: (ok ? `Gespeichert: ${a}.` : 'Gespeichert – bleibt in „Zu prüfen“, bis Datum und Rechnungssteller eingetragen sind.') + gelernt })
   }
 
   async function neuErkennen() {
