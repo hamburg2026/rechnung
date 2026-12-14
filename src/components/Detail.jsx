@@ -147,6 +147,12 @@ export default function Detail({ id, onClose }) {
               <button className="btn-secondary" onClick={neuErkennen} disabled={!buffer || !!busy}>↻ Neu erkennen</button>
             </div>
             {busy && <p className="small muted">⏳ {busy}</p>}
+            <details className="erkannter-text">
+              <summary>Erkannter Text anzeigen</summary>
+              {texte.get(r.id)?.trim()
+                ? <pre>{texte.get(r.id)}</pre>
+                : <p className="small muted">Noch kein Text gelesen. „↻ Neu erkennen“ liest die Rechnung (bei Scans per Texterkennung).</p>}
+            </details>
             <table className="mini-table" style={{ marginTop: '0.75rem' }}><tbody>
               <tr><td className="muted">Ursprünglicher Name</td><td className="ellipsis">{r.dateiname}</td></tr>
               <tr><td className="muted">Gelesen über</td><td>{r.quelle || '–'}{r.eDatum || r.eAussteller ? ' · E-Rechnung' : ''}</td></tr>

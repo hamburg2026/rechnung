@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { alleTags } from './Tags'
@@ -21,7 +21,16 @@ function csvHerunterladen(liste) {
 
 export default function Auswertung({ onNavigate }) {
   const { rechnungen, texte } = useData()
-  const { betraegeNachtragen } = useAktionen()
+  const { betraegeNachtragen, betraegeErmitteln } = useAktionen()
+  const [lauf, setLauf] = useState(null)
+  const abbruch = useRef(false)
+  const ohneGesamt = rechnungen.filter((r) => r.betrag == null && r.betragQuelle !== 'manuell').length
+  async function ermitteln() {
+    abbruch.current = false
+    setLauf({ text: 'Starte …' })
+    const e = await betraegeErmitteln((t) => setLauf({ text: t }), abbruch)
+    setLauf({ fertig: true, text: `Fertig: bei ${e.gefunden} von ${e.geprueft} Rechnungen einen Betrag gefunden.${e.geprueft - e.gefunden > 0 ? ' Bei den übrigen steht kein erkennbarer Gesamtbetrag im Text – bitte in der Rechnung eintragen.' : ''}` })
+  }
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
   const [jahr, setJahr] = useState(() => jahre[0] || '')
   const [tag, setTag] = useState('')
@@ -89,7 +98,14 @@ export default function Auswertung({ onNavigate }) {
           <Stat label="Ohne Betrag" value={a.ohne} accent={a.ohne ? '#b45309' : undefined}
             sub={a.ohne ? 'antippen zum Nachtragen' : 'alle erfasst'} onClick={a.ohne ? () => onNavigate('rechnungen', { ohneBetrag: true, jahr: jahr || undefined }) : undefined} />
         </div>
-        {a.ohne > 0 && <RecCard level="neutral">{a.ohne} {a.ohne === 1 ? 'Rechnung ist' : 'Rechnungen sind'} nicht in den Summen enthalten, weil kein Gesamtbetrag erkannt wurde. In der Rechnung unter „Gesamtbetrag“ eintragen.</RecCard>}
+        {(ohneGesamt > 0 || lauf) && (
+          <div className="banner">
+            <span>{lauf ? <>{!lauf.fertig && '⏳ '}{lauf.text}</> : <><strong>{ohneGesamt}</strong> {ohneGesamt === 1 ? 'Rechnung hat' : 'Rechnungen haben'} noch keinen Betrag. Meist sind das Scans, deren Text noch nicht gelesen wurde. Die App kann sie jetzt mit Texterkennung lesen (dauert einige Sekunden je Rechnung, alles auf diesem Gerät).</>}</span>
+            {!lauf || lauf.fertig
+              ? (ohneGesamt > 0 && <button onClick={ermitteln}>Beträge ermitteln</button>)
+              : <button className="btn-secondary" onClick={() => { abbruch.current = true }}>Abbrechen</button>}
+          </div>
+        )}
       </div>
 
       <div className="module">

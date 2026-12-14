@@ -39,7 +39,7 @@ export function useAktionen() {
         let rec
         if (ablage && !ablage.sonder && ablage.datum && ablage.aussteller) {
           // Bereits abgelegte Rechnung: Ordner = Rechnungssteller, Dateianfang = Datum
-          const g = await liesPdf(buf, melde, { ocr: false }).catch(() => ({ text: '', quelle: 'PDF-Text' }))
+          const g = await liesPdf(buf, melde).catch(() => ({ text: '', quelle: 'PDF-Text' }))
           await merkeText(id, g.text || '')
           const b = g.eBetrag ?? findeBetrag(g.text || '').betrag
           rec = { datum: ablage.datum, aussteller: ablage.aussteller, status: 'sortiert', hinweis: 'aus Mac-Ablage übernommen', quelle: 'Mac-Ablage', seiten: g.seiten,
@@ -104,5 +104,31 @@ export function useAktionen() {
     return n
   }, [setRechnungen, texte])
 
-  return { hinzufuegen, erneutPruefen, betraegeNachtragen }
+  // Fehlende Beträge ermitteln – liest Scans ohne Text per Texterkennung nach
+  const betraegeErmitteln = useCallback(async (melden, abbruch) => {
+    const offen = lsGet('rechnungen', []).filter((r) => r.betrag == null && r.betragQuelle !== 'manuell')
+    let gefunden = 0, i = 0
+    for (const r of offen) {
+      if (abbruch?.current) break
+      i++
+      const melde = (t) => melden?.(`${i} von ${offen.length}: ${r.aussteller || r.dateiname}${t ? ` – ${t}` : ''}`)
+      melde('')
+      let text = texte.get(r.id), eBetrag = r.eBetrag ?? null
+      if (text == null || text.replace(/\s/g, '').length < 40) {
+        const buf = await pdfLaden(r.id)
+        if (!buf) continue
+        try {
+          const g = await liesPdf(buf, melde)
+          text = g.text; eBetrag = g.eBetrag ?? eBetrag
+          await merkeText(r.id, text)
+        } catch { continue }
+      }
+      const b = eBetrag ?? findeBetrag(text || '').betrag
+      if (b != null) gefunden++
+      aendern(r.id, { betrag: b, betragQuelle: b == null ? null : eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag })
+    }
+    return { geprueft: i, gefunden, gesamt: offen.length }
+  }, [texte, merkeText, aendern])
+
+  return { hinzufuegen, erneutPruefen, betraegeNachtragen, betraegeErmitteln }
 }
