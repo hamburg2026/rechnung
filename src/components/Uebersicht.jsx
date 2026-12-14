@@ -1,16 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useData } from '../DataContext'
-import { speicherInfo } from '../db'
-import { groesse } from '../daten'
 import { syncStatus } from './Sync'
-import { Stat, Ava, Empty, RecCard, fmtDatum } from './ui'
+import { Stat, Ava, Empty, RecCard, fmtDatum, fmtBetrag } from './ui'
 import Detail from './Detail'
 
 export default function Uebersicht({ onNavigate }) {
   const { rechnungen, zuPruefen } = useData()
-  const [speicher, setSpeicher] = useState(null)
   const [offen, setOffen] = useState(null)
-  useEffect(() => { speicherInfo().then(setSpeicher) }, [rechnungen.length])
 
   const s = useMemo(() => {
     const sortiert = rechnungen.filter((r) => r.status === 'sortiert')
@@ -21,7 +17,8 @@ export default function Uebersicht({ onNavigate }) {
       jahre: Object.entries(jahre).sort((a, b) => a[0].localeCompare(b[0])).slice(-8),
       aussteller: Object.entries(aus).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')),
       neu: [...rechnungen].sort((a, b) => (b.hinzugefuegt || 0) - (a.hinzugefuegt || 0)).slice(0, 6),
-      bytes: rechnungen.reduce((x, r) => x + (r.groesse || 0), 0),
+      jahr: String(new Date().getFullYear()),
+      summeJahr: sortiert.filter((r) => r.datum.startsWith(String(new Date().getFullYear()))).reduce((x, r) => x + (r.betrag || 0), 0),
     }
   }, [rechnungen])
   const maxJ = Math.max(1, ...s.jahre.map((j) => j[1]))
@@ -48,7 +45,7 @@ export default function Uebersicht({ onNavigate }) {
         <Stat label="Rechnungen abgelegt" value={s.sortiert} onClick={() => onNavigate('rechnungen')} />
         <Stat label="Rechnungssteller" value={s.aussteller.length} onClick={() => onNavigate('regeln')} />
         <Stat label="Zu prüfen" value={zuPruefen} accent={zuPruefen ? '#b45309' : undefined} onClick={() => onNavigate('pruefen')} />
-        <Stat label="PDFs gesamt" value={groesse(s.bytes)} sub={speicher?.belegt ? `App belegt ${groesse(speicher.belegt)}` : null} />
+        <Stat label={`Summe ${s.jahr}`} value={fmtBetrag(s.summeJahr)} sub="zur Auswertung" onClick={() => onNavigate('auswertung')} />
       </div>
       <div className="dash-grid">
         <div className="module">

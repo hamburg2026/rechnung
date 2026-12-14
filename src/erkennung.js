@@ -105,14 +105,64 @@ export function ausstellerAusName(name, regeln) {
 }
 
 // Gesamtentscheidung aus Text und ggf. E-Rechnungs-Daten
-export function erkenne({ text = '', eDatum = null, eAussteller = null }, regeln, heute = new Date()) {
+// --- Rechnungsbetrag ----------------------------------------------------------
+// Ebene 1: eindeutige Summen-Bezeichnungen, Ebene 2: allgemeine. Innerhalb einer Ebene
+// zählt der größte Betrag (z. B. „Summe netto 33,57 / Summe brutto 39,95“ → 39,95).
+const BETRAG_LABELS = [
+  /Gesamt[-\s]?betrag|Rechnungs[-\s]?betrag|End[-\s]?betrag|Gesamt[-\s]?summe|Rechnungs[-\s]?summe|zu\s+zahlen(?:der\s+Betrag)?|Zahl[-\s]?betrag|Brutto[-\s]?betrag|Gesamt\s+brutto|Summe\s+brutto|Grand\s+total|Amount\s+due|Total\s+due|Invoice\s+total/gi,
+  /Summe|Gesamt|Betrag|Total|Brutto/gi,
+]
+const ZAHL_DE = /(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})/g
+const ZAHL_EN = /(\d{1,3}(?:,\d{3})+\.\d{2}|\d+\.\d{2})/g
+
+function betraegeIn(fenster) {
+  const out = []
+  for (const [re, de] of [[ZAHL_DE, true], [ZAHL_EN, false]]) {
+    re.lastIndex = 0
+    let m
+    while ((m = re.exec(fenster))) {
+      const vor = fenster[m.index - 1], nach = fenster.slice(m.index + m[0].length)
+      if (vor && /[\d.,]/.test(vor)) continue                // Teil einer größeren Zahl
+      if (/^\d|^[.,]\d/.test(nach)) continue                  // z. B. Datum 15.11.2026
+      if (/^\s*%/.test(nach)) continue                        // Steuersatz
+      const wert = de ? Number(m[1].replace(/\./g, '').replace(',', '.')) : Number(m[1].replace(/,/g, ''))
+      if (Number.isFinite(wert) && wert > 0 && wert < 10_000_000) out.push(wert)
+    }
+    if (out.length) break                                    // deutsches Format hat Vorrang
+  }
+  return out
+}
+
+export function findeBetrag(text) {
+  for (const re of BETRAG_LABELS) {
+    re.lastIndex = 0
+    const kandidaten = []
+    let m
+    while ((m = re.exec(text))) {
+      const ende = m.index + m[0].length
+      const fenster = text.slice(ende, ende + 140).split('\n').slice(0, 2).join('\n')
+      const b = betraegeIn(fenster)
+      if (b.length) kandidaten.push(b[0])
+    }
+    if (kandidaten.length) return { betrag: Math.round(Math.max(...kandidaten) * 100) / 100, hinweis: 'Betrag aus Text' }
+  }
+  return { betrag: null, hinweis: 'kein Gesamtbetrag gefunden' }
+}
+
+export const betragAusXml = (t) => { const n = Number(String(t || '').trim()); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null }
+
+export function erkenne({ text = '', eDatum = null, eAussteller = null, eBetrag = null }, regeln, heute = new Date()) {
   const hinweise = []
   let datum = eDatum, aussteller = null
   if (eDatum) hinweise.push('Datum aus E-Rechnung')
   if (eAussteller) { aussteller = ausstellerAusName(eAussteller, regeln); hinweise.push('Rechnungssteller aus E-Rechnung') }
   if (!datum) { const r = findeDatum(text, heute); datum = r.datum; hinweise.push(r.hinweis) }
   if (!aussteller) { const r = findeAussteller(text, regeln); aussteller = r.aussteller; hinweise.push(r.hinweis) }
-  return { datum, aussteller, status: datum && aussteller ? 'sortiert' : 'pruefen', hinweis: hinweise.join('; ') }
+  const betrag = eBetrag ?? findeBetrag(text).betrag
+  return {
+    datum, aussteller, status: datum && aussteller ? 'sortiert' : 'pruefen', hinweis: hinweise.join('; '),
+    betrag, betragQuelle: betrag == null ? null : eBetrag != null ? 'E-Rechnung' : 'Text',
+  }
 }
 
 // --- Textzeilen aus Positionsangaben bilden (pdf.js) ------------------------
@@ -150,13 +200,14 @@ const kompaktDatum = (t) => {
 export function eRechnungAusDokument(doc) {
   const alle = (name) => Array.from(doc.getElementsByTagNameNS('*', name))
   const root = doc.documentElement
-  if (!root) return { eDatum: null, eAussteller: null }
+  if (!root) return { eDatum: null, eAussteller: null, eBetrag: null }
   if (root.localName === 'CrossIndustryInvoice') {
     const dt = alle('IssueDateTime')[0]
     const ds = dt && Array.from(dt.getElementsByTagNameNS('*', 'DateTimeString'))[0]
     const seller = alle('SellerTradeParty')[0]
     const name = seller && Array.from(seller.childNodes).find((n) => n.localName === 'Name')
-    return { eDatum: kompaktDatum(ds?.textContent), eAussteller: name?.textContent?.trim() || null }
+    const summe = alle('GrandTotalAmount')[0] || alle('DuePayableAmount')[0]
+    return { eDatum: kompaktDatum(ds?.textContent), eAussteller: name?.textContent?.trim() || null, eBetrag: betragAusXml(summe?.textContent) }
   }
   const issue = Array.from(root.childNodes).find((n) => n.localName === 'IssueDate')
   const sup = alle('AccountingSupplierParty')[0]
@@ -165,7 +216,8 @@ export function eRechnungAusDokument(doc) {
     const reg = Array.from(sup.getElementsByTagNameNS('*', 'RegistrationName'))[0] || Array.from(sup.getElementsByTagNameNS('*', 'Name'))[0]
     name = reg?.textContent?.trim() || null
   }
-  return { eDatum: kompaktDatum(issue?.textContent), eAussteller: name }
+  const summe = alle('TaxInclusiveAmount')[0] || alle('PayableAmount')[0]
+  return { eDatum: kompaktDatum(issue?.textContent), eAussteller: name, eBetrag: betragAusXml(summe?.textContent) }
 }
 
 // --- Dateinamen und Ablage --------------------------------------------------

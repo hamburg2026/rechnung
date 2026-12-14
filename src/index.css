@@ -616,6 +616,20 @@ button.danger, .btn-ghost.danger { color: #b91c1c; }
 .zeile-datum { font-variant-numeric: tabular-nums; font-size: .9rem; }
 .zeile-groesse { min-width: 3.5rem; text-align: right; }
 
+/* Beträge */
+.gruppe { display: flex; justify-content: space-between; align-items: baseline; }
+.gruppe-summe { font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; font-size: .78rem; }
+.zeile-datum { display: flex; flex-direction: column; align-items: flex-end; }
+.zeile-betrag { font-weight: 600; font-variant-numeric: tabular-nums; font-size: .92rem; }
+.zeile-betrag.leer { font-weight: 400; font-size: .72rem; color: var(--color-text-muted); }
+.auswertung-tabelle td.zahl, .auswertung-tabelle th.zahl { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.auswertung-tabelle tr.klickbar { cursor: pointer; }
+.auswertung-tabelle tr.klickbar:hover td { background: var(--color-bg); }
+.anteil { display: block; height: 5px; background: var(--color-bg); border-radius: 3px; overflow: hidden; margin-top: .25rem; min-width: 60px; }
+.anteil i { display: block; height: 100%; background: var(--color-primary); }
+.filterzeile { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; margin-bottom: 1rem; }
+.filterzeile select { min-width: 140px; }
+
 /* Tags */
 .tag-chips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .2rem; }
 .tag-chip { font-size: .75rem; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 10%, transparent); border-radius: 999px; padding: .05rem .5rem; white-space: nowrap; }

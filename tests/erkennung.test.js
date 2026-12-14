@@ -70,3 +70,26 @@ test('Dateinamen und Mac-Ablage', () => {
   assert.equal(ablageName(r), '2026-11-15_Tele kom.pdf')
   assert.equal(ablageOrdner(r), 'Tele kom')
 })
+
+import { findeBetrag } from '../src/erkennung.js'
+
+test('Gesamtbetrag hinter eindeutigem Label', () => {
+  const t = 'Telekom\nRechnungsdatum 15.11.2026\nNettobetrag 33,57 €\nUSt 19,00 % 6,38 €\nRechnungsbetrag 39,95 €\nZahlbar bis 30.11.2026'
+  assert.equal(findeBetrag(t).betrag, 39.95)
+})
+
+test('Tausenderpunkt, Label in eigener Zeile, Betrag nicht mit Datum verwechseln', () => {
+  assert.equal(findeBetrag('Gesamtbetrag\nEUR 1.234,56').betrag, 1234.56)
+  assert.equal(findeBetrag('Gesamtbetrag fällig am 15.11.2026 : 12,50 EUR').betrag, 12.5)
+})
+
+test('Summe netto/brutto: größter Betrag gewinnt; englisches Format', () => {
+  assert.equal(findeBetrag('Summe netto 33,57\nSumme brutto 39,95').betrag, 39.95)
+  assert.equal(findeBetrag('Invoice total: $1,299.00').betrag, 1299)
+})
+
+test('allgemeines Label nur, wenn kein eindeutiges da ist; nichts gefunden → null', () => {
+  assert.equal(findeBetrag('Betrag: 7,00 €\nGesamtbetrag 9,00 €').betrag, 9)
+  assert.equal(findeBetrag('Vielen Dank für Ihren Einkauf').betrag, null)
+  assert.equal(findeBetrag('Steuersatz Summe 19,00 %').betrag, null)
+})

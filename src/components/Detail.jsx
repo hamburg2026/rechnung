@@ -5,7 +5,7 @@ import { ladePdf, seiteAufCanvas, liesPdf } from '../pdf'
 import { erkenne, ablageName, ablageOrdner } from '../erkennung'
 import { groesse } from '../daten'
 import { RegelEditor } from './Rechnungssteller'
-import { Field, RecCard, fmtDatum } from './ui'
+import { Field, RecCard, fmtDatum, fmtBetrag, parseBetrag, betragText } from './ui'
 import { TagEingabe, alleTags } from './Tags'
 
 function PdfSeiten({ buffer }) {
@@ -50,6 +50,7 @@ export default function Detail({ id, onClose }) {
   const [buffer, setBuffer] = useState(undefined)
   const [datum, setDatum] = useState(r?.datum || '')
   const [aussteller, setAussteller] = useState(r?.aussteller || '')
+  const [betrag, setBetrag] = useState(betragText(r?.betrag))
   const [regelOffen, setRegelOffen] = useState(false)
   const [busy, setBusy] = useState(null)
   const [meldung, setMeldung] = useState(null)
@@ -58,17 +59,25 @@ export default function Detail({ id, onClose }) {
 
   useEffect(() => { pdfLaden(id).then((b) => setBuffer(b || null)) }, [id])
   useEffect(() => { setDatum(r?.datum || ''); setAussteller(r?.aussteller || '') }, [r?.datum, r?.aussteller])
+  useEffect(() => { setBetrag(betragText(r?.betrag)) }, [r?.betrag])
   useEffect(() => { const esc = (e) => e.key === 'Escape' && !regelOffen && onClose(); window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc) }, [onClose, regelOffen])
 
   if (!r) return null
-  const geaendert = datum !== (r.datum || '') || aussteller.trim() !== (r.aussteller || '')
+  const betragNeu = parseBetrag(betrag)
+  const betragGeaendert = !Number.isNaN(betragNeu) && betragNeu !== (r.betrag ?? null)
+  const geaendert = datum !== (r.datum || '') || aussteller.trim() !== (r.aussteller || '') || betragGeaendert
   const name = r.status === 'sortiert' ? ablageName(r) : r.dateiname
 
   function speichern() {
     const a = aussteller.trim()
     if (/[\\/:*?"<>|]/.test(a)) { setMeldung({ level: 'neutral', text: 'Im Rechnungssteller sind \\ / : * ? " < > | nicht erlaubt.' }); return }
+    if (Number.isNaN(betragNeu)) { setMeldung({ level: 'neutral', text: 'Der Betrag ist keine gültige Zahl (z. B. 39,95).' }); return }
     const ok = !!(datum && a)
-    aendern(r.id, { datum: datum || null, aussteller: a || null, status: ok ? 'sortiert' : 'pruefen', manuell: true, hinweis: ok ? 'manuell zugeordnet' : 'Datum oder Rechnungssteller fehlt' })
+    const zuordnungGeaendert = datum !== (r.datum || '') || a !== (r.aussteller || '')
+    aendern(r.id, {
+      ...(zuordnungGeaendert || r.status !== 'sortiert' ? { datum: datum || null, aussteller: a || null, status: ok ? 'sortiert' : 'pruefen', manuell: true, hinweis: ok ? 'manuell zugeordnet' : 'Datum oder Rechnungssteller fehlt' } : {}),
+      ...(betragGeaendert ? { betrag: betragNeu, betragQuelle: betragNeu == null ? null : 'manuell' } : {}),
+    })
     setMeldung({ level: 'good', text: ok ? `Abgelegt als ${datum.slice(0, 4)}/${a}.` : 'Gespeichert – bleibt in „Zu prüfen“, bis Datum und Rechnungssteller eingetragen sind.' })
   }
 
@@ -78,8 +87,9 @@ export default function Detail({ id, onClose }) {
       const g = await liesPdf(buffer, setBusy)
       await merkeText(r.id, g.text)
       const e = erkenne(g, regeln)
-      aendern(r.id, { ...e, manuell: false, quelle: g.quelle, eDatum: g.eDatum, eAussteller: g.eAussteller })
-      setMeldung({ level: e.status === 'sortiert' ? 'good' : 'neutral', text: e.status === 'sortiert' ? `Erkannt: ${fmtDatum(e.datum)} · ${e.aussteller}` : `Nicht eindeutig: ${e.hinweis}` })
+      aendern(r.id, { ...e, manuell: false, quelle: g.quelle, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null })
+      const bt = e.betrag != null ? ` · ${fmtBetrag(e.betrag)}` : ' · kein Betrag gefunden'
+      setMeldung({ level: e.status === 'sortiert' ? 'good' : 'neutral', text: e.status === 'sortiert' ? `Erkannt: ${fmtDatum(e.datum)} · ${e.aussteller}${bt}` : `Nicht eindeutig: ${e.hinweis}${bt}` })
     } catch (e) { setMeldung({ level: 'neutral', text: e.message }) } finally { setBusy(null) }
   }
 
@@ -102,7 +112,7 @@ export default function Detail({ id, onClose }) {
       <div className="detail" role="dialog" aria-label={name}>
         <div className="detail-kopf">
           <div style={{ minWidth: 0 }}>
-            <strong className="ellipsis">{r.status === 'sortiert' ? `${r.aussteller} · ${fmtDatum(r.datum)}` : r.dateiname}</strong>
+            <strong className="ellipsis">{r.status === 'sortiert' ? `${r.aussteller} · ${fmtDatum(r.datum)}` : r.dateiname}{r.betrag != null ? ` · ${fmtBetrag(r.betrag)}` : ''}</strong>
             <div className="small muted ellipsis">{r.status === 'sortiert' ? `${ablageOrdner(r)}/${name}` : 'Zu prüfen'} · {groesse(r.groesse)}</div>
           </div>
           <button className="btn-ghost" onClick={onClose} aria-label="Schließen">✕</button>
@@ -116,6 +126,9 @@ export default function Detail({ id, onClose }) {
               <Field label="Rechnungssteller">
                 <input list="aussteller-liste" value={aussteller} onChange={(e) => setAussteller(e.target.value)} placeholder="z. B. Telekom" />
                 <datalist id="aussteller-liste">{namen.map((n) => <option key={n} value={n} />)}</datalist>
+              </Field>
+              <Field label="Gesamtbetrag (€)" hint={r.betragQuelle ? `aus ${r.betragQuelle === 'manuell' ? 'manueller Eingabe' : r.betragQuelle === 'E-Rechnung' ? 'den E-Rechnungsdaten' : 'dem Text'}` : r.betrag === null ? 'nicht gefunden – bitte eintragen' : undefined}>
+                <input inputMode="decimal" value={betrag} onChange={(e) => setBetrag(e.target.value)} placeholder="z. B. 39,95" />
               </Field>
             </div>
             <div className="btn-row" style={{ marginTop: '0.75rem' }}>
@@ -148,7 +161,7 @@ export default function Detail({ id, onClose }) {
         <RegelEditor text={texte.get(r.id) || ''} eAussteller={r.eAussteller} vorschlagName={aussteller}
           regel={regeln.find((x) => x.name === aussteller.trim())}
           onClose={() => setRegelOffen(false)}
-          onGespeichert={(neu) => { if (r.status === 'pruefen') { const e = erkenne({ text: texte.get(r.id) || '', eDatum: r.eDatum, eAussteller: r.eAussteller }, regeln.filter((x) => x.id !== neu.id).concat(neu)); if (e.status === 'sortiert') { aendern(r.id, e); setMeldung({ level: 'good', text: `Mit der neuen Regel erkannt: ${fmtDatum(e.datum)} · ${e.aussteller}` }) } } }} />
+          onGespeichert={(neu) => { if (r.status === 'pruefen') { const { betrag: _b, betragQuelle: _q, ...e } = erkenne({ text: texte.get(r.id) || '', eDatum: r.eDatum, eAussteller: r.eAussteller, eBetrag: r.eBetrag }, regeln.filter((x) => x.id !== neu.id).concat(neu)); if (e.status === 'sortiert') { aendern(r.id, e); setMeldung({ level: 'good', text: `Mit der neuen Regel erkannt: ${fmtDatum(e.datum)} · ${e.aussteller}` }) } } }} />
       )}
     </div>
   )

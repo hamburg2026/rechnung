@@ -40,3 +40,16 @@ export function Ava({ name, status }) {
 
 export const fmtDatum = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '–')
 export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+
+const EUR = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+export const fmtBetrag = (b) => (b == null ? '–' : EUR.format(b))
+// "1.234,56" / "1234,56" / "39.95" / "39,95 €" → Zahl; leer → null; ungültig → NaN
+export function parseBetrag(s) {
+  let t = String(s ?? '').replace(/[€\s]|EUR/gi, '')
+  if (!t) return null
+  if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.')
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  const n = Number(t)
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN
+}
+export const betragText = (b) => (b == null ? '' : b.toFixed(2).replace('.', ','))

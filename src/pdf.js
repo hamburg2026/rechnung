@@ -42,10 +42,10 @@ async function eRechnung(pdf) {
       const doc = new DOMParser().parseFromString(new TextDecoder().decode(a.content), 'application/xml')
       if (doc.getElementsByTagName('parsererror').length) continue
       const r = eRechnungAusDokument(doc)
-      if (r.eDatum || r.eAussteller) return r
+      if (r.eDatum || r.eAussteller || r.eBetrag) return r
     }
   } catch { /* keine Anhänge */ }
-  return { eDatum: null, eAussteller: null }
+  return { eDatum: null, eAussteller: null, eBetrag: null }
 }
 
 // --- Texterkennung (Tesseract, lokal im Browser) ---------------------------

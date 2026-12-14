@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { groesse } from '../daten'
-import { Ava, Empty, fmtDatum, MONATE } from './ui'
+import { Ava, Empty, fmtDatum, fmtBetrag, MONATE } from './ui'
 import Detail from './Detail'
 import { TagChips, alleTags } from './Tags'
 
@@ -51,7 +51,7 @@ function Baum({ liste, art, wahl, onWahl }) {
 export default function Rechnungen({ params = {}, nurPruefen = false }) {
   const { rechnungen, texte, zuPruefen } = useData()
   const { erneutPruefen } = useAktionen()
-  const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null, tag: params.tag || null })
+  const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null, tag: params.tag || null, ohneBetrag: !!params.ohneBetrag })
   const [suche, setSuche] = useState('')
   const [gruppe, setGruppe] = useState(() => merk('listeGruppe') || 'monat')
   const [offen, setOffen] = useState(params.id || null)
@@ -65,7 +65,8 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
   const liste = useMemo(() => {
     const q = suche.trim().toLowerCase()
     let l = basis.filter((r) => (!wahl.jahr || jahrVon(r) === wahl.jahr) && (!wahl.aussteller || r.aussteller === wahl.aussteller)
-      && (!wahl.tag || (r.tags || []).some((t) => t.toLowerCase() === wahl.tag.toLowerCase())))
+      && (!wahl.tag || (r.tags || []).some((t) => t.toLowerCase() === wahl.tag.toLowerCase()))
+      && (!wahl.ohneBetrag || r.betrag == null))
     if (q.startsWith('#')) {
       // #tag sucht nur in den Tags
       const t = q.slice(1)
@@ -83,7 +84,13 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
     ? r.aussteller || 'Ohne Rechnungssteller'
     : r.datum ? `${MONATE[+r.datum.slice(5, 7) - 1]} ${r.datum.slice(0, 4)}` : 'Ohne Datum')
 
-  const titel = nurPruefen ? 'Zu prüfen' : [wahl.aussteller, wahl.jahr, wahl.tag && `#${wahl.tag}`].filter(Boolean).join(' · ') || 'Alle Rechnungen'
+  const titel = nurPruefen ? 'Zu prüfen' : [wahl.aussteller, wahl.jahr, wahl.tag && `#${wahl.tag}`, wahl.ohneBetrag && 'ohne Betrag'].filter(Boolean).join(' · ') || 'Alle Rechnungen'
+  const summe = (l) => l.reduce((s, r) => s + (r.betrag || 0), 0)
+  const gruppenSumme = useMemo(() => {
+    const m = new Map()
+    for (const r of liste) { const g = gruppeVon(r); m.set(g, (m.get(g) || 0) + (r.betrag || 0)) }
+    return m
+  }, [liste, gruppe, wahl.aussteller]) // eslint-disable-line react-hooks/exhaustive-deps
   let letzte = null
 
   return (
@@ -114,7 +121,8 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
           </div>
         )}
         <div className="liste-kopf">
-          <h2>{titel} <span className="small muted">{liste.length}</span></h2>
+          <h2>{titel} <span className="small muted">{liste.length}{summe(liste) > 0 ? ` · ${fmtBetrag(summe(liste))}` : ''}</span>
+            {wahl.ohneBetrag && <button className="link small" style={{ marginLeft: '.5rem' }} onClick={() => setWahl({ ...wahl, ohneBetrag: false })}>Filter aufheben</button>}</h2>
           <input className="suchfeld" type="search" placeholder="Suchen – auch im Text oder #Tag" value={suche} onChange={(e) => setSuche(e.target.value)} />
         </div>
         {!nurPruefen && (
@@ -143,7 +151,7 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
               const g = gruppeVon(r), kopf = g !== letzte ? (letzte = g) : null
               return (
                 <div key={r.id}>
-                  {kopf && <div className="gruppe">{kopf}</div>}
+                  {kopf && <div className="gruppe"><span>{kopf}</span>{gruppenSumme.get(kopf) > 0 && <span className="gruppe-summe">{fmtBetrag(gruppenSumme.get(kopf))}</span>}</div>}
                   <button className={`zeile${offen === r.id ? ' aktiv' : ''}`} onClick={() => setOffen(r.id)}>
                     <Ava name={r.aussteller} status={r.status} />
                     <span className="zeile-text">
@@ -151,7 +159,7 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
                       <span className="small muted ellipsis">{r.status === 'pruefen' ? r.hinweis : r.dateiname}</span>
                       <TagChips tags={r.tags} klein />
                     </span>
-                    <span className="zeile-datum">{fmtDatum(r.datum)}</span>
+                    <span className="zeile-datum">{fmtDatum(r.datum)}<span className={`zeile-betrag${r.betrag == null ? ' leer' : ''}`}>{r.betrag == null ? 'kein Betrag' : fmtBetrag(r.betrag)}</span></span>
                     <span className="zeile-groesse small muted">{groesse(r.groesse)}</span>
                   </button>
                 </div>

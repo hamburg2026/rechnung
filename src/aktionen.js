@@ -2,7 +2,7 @@
 import { useCallback, useRef } from 'react'
 import { useData } from './DataContext'
 import { sha256, liesPdf } from './pdf'
-import { erkenne, ausAblagePfad } from './erkennung'
+import { erkenne, ausAblagePfad, findeBetrag } from './erkennung'
 import { pdfSpeichern, pdfLaden } from './db'
 import { lsGet } from './lsGet'
 
@@ -41,7 +41,9 @@ export function useAktionen() {
           // Bereits abgelegte Rechnung: Ordner = Rechnungssteller, Dateianfang = Datum
           const g = await liesPdf(buf, melde, { ocr: false }).catch(() => ({ text: '', quelle: 'PDF-Text' }))
           await merkeText(id, g.text || '')
-          rec = { datum: ablage.datum, aussteller: ablage.aussteller, status: 'sortiert', hinweis: 'aus Mac-Ablage übernommen', quelle: 'Mac-Ablage', seiten: g.seiten }
+          const b = g.eBetrag ?? findeBetrag(g.text || '').betrag
+          rec = { datum: ablage.datum, aussteller: ablage.aussteller, status: 'sortiert', hinweis: 'aus Mac-Ablage übernommen', quelle: 'Mac-Ablage', seiten: g.seiten,
+            betrag: b, betragQuelle: b == null ? null : g.eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag: g.eBetrag ?? null }
         } else {
           const g = await liesPdf(buf, melde)
           await merkeText(id, g.text)
@@ -53,7 +55,7 @@ export function useAktionen() {
             e.status = e.datum && e.aussteller ? 'sortiert' : 'pruefen'
             e.hinweis = `${ablage.aussteller ? 'Rechnungssteller aus Ordner' : 'Datum aus Dateiname'}; ${e.hinweis}`
           }
-          rec = { ...e, quelle: g.quelle, seiten: g.seiten, eDatum: g.eDatum, eAussteller: g.eAussteller }
+          rec = { ...e, quelle: g.quelle, seiten: g.seiten, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null }
         }
         await pdfSpeichern(id, buf)
         const r = { id, dateiname: file.name, groesse: buf.byteLength, hinzugefuegt: Date.now(), manuell: false, ...rec }
@@ -80,12 +82,27 @@ export function useAktionen() {
         if (!buf) continue
         try { const g = await liesPdf(buf, melden); text = g.text; await merkeText(r.id, text) } catch { continue }
       }
-      const e = erkenne({ text, eDatum: r.eDatum, eAussteller: r.eAussteller }, regelnRef.current)
+      const e = erkenne({ text, eDatum: r.eDatum, eAussteller: r.eAussteller, eBetrag: r.eBetrag }, regelnRef.current)
       if (e.status === 'sortiert') sortiert++
-      aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis })
+      const betragNeu = r.betragQuelle === 'manuell' ? {} : { betrag: e.betrag, betragQuelle: e.betragQuelle }
+      aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis, ...betragNeu })
     }
     return { geprueft: offen.length, sortiert }
   }, [texte, merkeText, aendern])
 
-  return { hinzufuegen, erneutPruefen }
+  // Beträge für ältere Rechnungen aus dem gespeicherten Text nachtragen (ohne Texterkennung)
+  const betraegeNachtragen = useCallback(() => {
+    let n = 0
+    setRechnungen((l) => l.map((r) => {
+      if (r.betrag !== undefined) return r
+      const t = texte.get(r.id)
+      if (t == null) return r
+      const b = findeBetrag(t).betrag
+      n++
+      return { ...r, betrag: b, betragQuelle: b == null ? null : 'Text' }
+    }))
+    return n
+  }, [setRechnungen, texte])
+
+  return { hinzufuegen, erneutPruefen, betraegeNachtragen }
 }
