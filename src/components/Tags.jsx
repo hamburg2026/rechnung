@@ -51,6 +51,9 @@ export function TagEingabe({ tags, vorschlaege, onChange, geerbt = [], platzhalt
   const kanonisch = (x) => vorschlaege.find((v) => v.toLowerCase() === x.trim().replace(/^#+/, '').toLowerCase()) || x
   const dazu = (t) => { const neu = tagsBereinigen([...(tags || []), ...String(t).split(',').map(kanonisch)]); setEingabe(''); if (neu.length !== (tags || []).length) onChange(neu) }
   const offen = vorschlaege.filter((v) => !(tags || []).some((t) => t.toLowerCase() === v.toLowerCase()))
+  // alle vorhandenen Tags anzeigen; beim Tippen auf passende einschränken
+  const filter = eingabe.trim().replace(/^#+/, '').toLowerCase()
+  const sichtbar = filter ? offen.filter((v) => v.toLowerCase().includes(filter)) : offen
   return (
     <div>
       <div className="tags" onClick={() => ref.current?.focus()}>
@@ -66,9 +69,9 @@ export function TagEingabe({ tags, vorschlaege, onChange, geerbt = [], platzhalt
           }} />
         <datalist id="tag-vorschlaege">{offen.map((v) => <option key={v} value={v} />)}</datalist>
       </div>
-      {offen.length > 0 && (
+      {sichtbar.length > 0 && (
         <div className="vorschlaege" style={{ marginTop: '.4rem' }}>
-          {offen.slice(0, 12).map((v) => <button key={v} type="button" className="vorschlag" onClick={() => dazu(v)}>+ #{v}</button>)}
+          {sichtbar.map((v) => <button key={v} type="button" className="vorschlag" onClick={() => dazu(v)}>+ #{v}</button>)}
         </div>
       )}
     </div>
