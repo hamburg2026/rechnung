@@ -6,7 +6,7 @@ import { erkenne, ablageName, ablageOrdner } from '../erkennung'
 import { groesse } from '../daten'
 import { RegelEditor } from './Rechnungssteller'
 import { Field, RecCard, fmtDatum, fmtBetrag, parseBetrag, betragText } from './ui'
-import { TagEingabe, alleTags } from './Tags'
+import { TagEingabe, alleTags, tagsZerlegen } from './Tags'
 
 function PdfSeiten({ buffer }) {
   const box = useRef(null)
@@ -45,7 +45,7 @@ function PdfSeiten({ buffer }) {
 }
 
 export default function Detail({ id, onClose }) {
-  const { rechnungen, regeln, aendern, entfernen, texte, merkeText, ausstellerLernen } = useData()
+  const { rechnungen, regeln, aendern, entfernen, texte, merkeText, ausstellerLernen, tagsVon, tagsDesAusstellers } = useData()
   const r = rechnungen.find((x) => x.id === id)
   const [buffer, setBuffer] = useState(undefined)
   const [datum, setDatum] = useState(r?.datum || '')
@@ -54,7 +54,7 @@ export default function Detail({ id, onClose }) {
   const [regelOffen, setRegelOffen] = useState(false)
   const [busy, setBusy] = useState(null)
   const [meldung, setMeldung] = useState(null)
-  const tagVorschlaege = useMemo(() => alleTags(rechnungen).map((t) => t.name), [rechnungen])
+  const tagVorschlaege = useMemo(() => alleTags(rechnungen, tagsVon, regeln).map((t) => t.name), [rechnungen, tagsVon, regeln])
   const namen = useMemo(() => [...new Set([...regeln.map((x) => x.name), ...rechnungen.map((x) => x.aussteller).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'de')), [regeln, rechnungen])
 
   useEffect(() => { pdfLaden(id).then((b) => setBuffer(b || null)) }, [id])
@@ -84,8 +84,8 @@ export default function Detail({ id, onClose }) {
     let gelernt = ''
     if (a && a !== (r.aussteller || '')) {
       const g = ausstellerLernen(a, texte.get(r.id) || '')
-      if (g?.neu) gelernt = g.suchbegriffe.length ? ` „${a}“ wurde als Rechnungssteller angelegt (erkennt künftig: ${g.suchbegriffe.join(', ')}).` : ` „${a}“ wurde als Rechnungssteller angelegt – ohne Suchbegriff, weil auf der Rechnung nichts Eindeutiges stand. Unter „Rechnungssteller“ ergänzen.`
-      else if (g) gelernt = ` Suchbegriffe von „${a}“ ergänzt: ${g.suchbegriffe.join(', ')}.`
+      if (g?.neu) gelernt = g.suchbegriffe.length ? ` „${a}“ wurde als Rechnungssteller angelegt (erkennt ihn künftig an: ${g.suchbegriffe.join(', ')}).` : ` „${a}“ wurde als Rechnungssteller angelegt – ohne Erkennungsmerkmal, weil auf der Rechnung nichts Eindeutiges stand. Unter „Rechnungssteller“ ergänzen.`
+      else if (g) gelernt = ` Erkennungsmerkmale von „${a}“ ergänzt: ${g.suchbegriffe.join(', ')}.`
     }
     setAussteller(a)
     setMeldung({ level: 'good', text: (ok ? `Gespeichert: ${a}.` : 'Gespeichert – bleibt in „Zu prüfen“, bis Datum und Rechnungssteller eingetragen sind.') + gelernt })
@@ -148,8 +148,12 @@ export default function Detail({ id, onClose }) {
             <p className="field-hint" style={{ marginTop: '0.4rem' }}>„Regel anlegen“ sorgt dafür, dass künftige Rechnungen dieses Absenders automatisch erkannt werden.</p>
             {meldung && <div style={{ marginTop: '0.75rem' }}><RecCard level={meldung.level}>{meldung.text}</RecCard></div>}
             <h3 className="subhead">Tags</h3>
-            <TagEingabe tags={r.tags || []} vorschlaege={tagVorschlaege} onChange={(tags) => aendern(r.id, { tags })} />
-            <p className="field-hint" style={{ marginTop: '0.4rem' }}>Werden sofort gespeichert. Mit Komma oder Enter trennen; in der Liste nach <code>#Tag</code> suchen oder links filtern.</p>
+            <TagEingabe tags={tagsVon(r)} geerbt={tagsDesAusstellers(r.aussteller)} vorschlaege={tagVorschlaege}
+              onChange={(liste) => aendern(r.id, tagsZerlegen(liste, tagsDesAusstellers(r.aussteller)))} />
+            <p className="field-hint" style={{ marginTop: '0.4rem' }}>
+              {tagsDesAusstellers(r.aussteller).length > 0 && <>Gestrichelt umrandete Tags kommen vom Rechnungssteller „{r.aussteller}“ – hier entfernen gilt nur für diese Rechnung. </>}
+              Werden sofort gespeichert. In der Liste nach <code>#Tag</code> suchen oder links filtern.
+            </p>
             <h3 className="subhead">Datei</h3>
             <div className="btn-row">
               <button className="btn-secondary" onClick={herunterladen} disabled={!buffer}>⬇︎ Herunterladen</button>

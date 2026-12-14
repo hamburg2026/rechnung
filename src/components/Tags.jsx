@@ -10,9 +10,27 @@ export function tagsBereinigen(liste) {
   return out
 }
 
-export function alleTags(rechnungen) {
+// Tags einer Rechnung = geerbte Tags des Rechnungsstellers (ohne an der Rechnung entfernte) + eigene
+export function effektiveTags(r, regelTags = []) {
+  const aus = new Set((r.tagsAus || []).map((t) => t.toLowerCase()))
+  return tagsBereinigen([...regelTags.filter((t) => !aus.has(t.toLowerCase())), ...(r.tags || [])])
+}
+
+// Neue Tag-Liste einer Rechnung in eigene Tags und entfernte geerbte Tags zerlegen
+export function tagsZerlegen(liste, regelTags = []) {
+  const neu = tagsBereinigen(liste)
+  const lower = new Set(neu.map((t) => t.toLowerCase()))
+  const geerbt = new Set(regelTags.map((t) => t.toLowerCase()))
+  return {
+    tags: neu.filter((t) => !geerbt.has(t.toLowerCase())),
+    tagsAus: regelTags.filter((t) => !lower.has(t.toLowerCase())).map((t) => t.toLowerCase()),
+  }
+}
+
+export function alleTags(rechnungen, tagsVon = (r) => r.tags || [], regeln = []) {
   const m = new Map()
-  for (const r of rechnungen) for (const t of r.tags || []) {
+  for (const t of regeln.flatMap((r) => r.tags || [])) { const k = t.toLowerCase(); if (!m.has(k)) m.set(k, { name: t, n: 0 }) }
+  for (const r of rechnungen) for (const t of tagsVon(r)) {
     const k = t.toLowerCase()
     m.set(k, { name: m.get(k)?.name || t, n: (m.get(k)?.n || 0) + 1 })
   }
@@ -23,7 +41,10 @@ export const TagChips = ({ tags, klein }) => (tags?.length ? (
   <span className="tag-chips">{tags.map((t) => <span key={t} className={`tag-chip${klein ? ' klein' : ''}`}>#{t}</span>)}</span>
 ) : null)
 
-export function TagEingabe({ tags, vorschlaege, onChange }) {
+// geerbt: Tags, die vom Rechnungssteller kommen (werden markiert)
+
+export function TagEingabe({ tags, vorschlaege, onChange, geerbt = [], platzhalter }) {
+  const istGeerbt = (t) => geerbt.some((g) => g.toLowerCase() === t.toLowerCase())
   const [eingabe, setEingabe] = useState('')
   const ref = useRef(null)
   // vorhandene Schreibweise übernehmen („steuer 2026“ → „Steuer 2026“)
@@ -34,9 +55,9 @@ export function TagEingabe({ tags, vorschlaege, onChange }) {
     <div>
       <div className="tags" onClick={() => ref.current?.focus()}>
         {(tags || []).map((t) => (
-          <span key={t} className="tag tag-gruen">#{t}<button type="button" aria-label={`${t} entfernen`} onClick={() => onChange(tags.filter((x) => x !== t))}>✕</button></span>
+          <span key={t} className={`tag tag-gruen${istGeerbt(t) ? ' geerbt' : ''}`} title={istGeerbt(t) ? 'vom Rechnungssteller geerbt – hier entfernen gilt nur für diese Rechnung' : undefined}>#{t}<button type="button" aria-label={`${t} entfernen`} onClick={() => onChange(tags.filter((x) => x !== t))}>✕</button></span>
         ))}
-        <input ref={ref} value={eingabe} list="tag-vorschlaege" placeholder={tags?.length ? '' : 'Tag eingeben, Enter – z. B. Steuer 2026'}
+        <input ref={ref} value={eingabe} list="tag-vorschlaege" placeholder={tags?.length ? '' : (platzhalter || 'Tag eingeben, Enter – z. B. Steuer 2026')}
           onChange={(e) => setEingabe(e.target.value)}
           onBlur={() => eingabe.trim() && dazu(eingabe)}
           onKeyDown={(e) => {

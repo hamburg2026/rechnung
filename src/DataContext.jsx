@@ -101,11 +101,23 @@ export function DataProvider({ children }) {
     })
   }, [rechnungen, regeln, texte, texteGeladen, setRegeln])
 
+  // Effektive Tags einer Rechnung (geerbt vom Rechnungssteller + eigene)
+  const regelTags = useMemo(() => new Map(regeln.map((r) => [r.name.toLowerCase(), r.tags || []])), [regeln])
+  const tagsDesAusstellers = useCallback((name) => (name ? regelTags.get(name.toLowerCase()) || [] : []), [regelTags])
+  const tagsVon = useCallback((r) => {
+    const geerbt = tagsDesAusstellers(r.aussteller)
+    if (!geerbt.length) return r.tags || []
+    const aus = new Set((r.tagsAus || []).map((t) => t.toLowerCase()))
+    const out = [...geerbt.filter((t) => !aus.has(t.toLowerCase()))]
+    for (const t of r.tags || []) if (!out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t)
+    return out
+  }, [tagsDesAusstellers])
+
   const zuPruefen = useMemo(() => rechnungen.filter((r) => r.status === 'pruefen').length, [rechnungen])
 
   const value = {
     rechnungen, setRechnungen, regeln, setRegeln, settings: settingsRaw, setSettings,
-    texte, merkeText, aendern, entfernen, zuPruefen, ausstellerLernen,
+    texte, merkeText, aendern, entfernen, zuPruefen, ausstellerLernen, tagsVon, tagsDesAusstellers,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

@@ -6,12 +6,12 @@ import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE } from './ui'
 
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
-function csvHerunterladen(liste) {
+function csvHerunterladen(liste, tagsVon) {
   const feld = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
   const zeilen = [['Rechnungsdatum', 'Rechnungssteller', 'Betrag (EUR)', 'Tags', 'Status', 'Datei'].join(';')]
   for (const r of liste) {
     zeilen.push([fmtDatum(r.datum === null ? null : r.datum), r.aussteller || '', r.betrag == null ? '' : r.betrag.toFixed(2).replace('.', ','),
-      (r.tags || []).join(', '), r.status === 'sortiert' ? 'abgelegt' : 'zu prüfen', r.dateiname].map(feld).join(';'))
+      tagsVon(r).join(', '), r.status === 'sortiert' ? 'abgelegt' : 'zu prüfen', r.dateiname].map(feld).join(';'))
   }
   const blob = new Blob(['﻿' + zeilen.join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -20,7 +20,7 @@ function csvHerunterladen(liste) {
 }
 
 export default function Auswertung({ onNavigate }) {
-  const { rechnungen, texte } = useData()
+  const { rechnungen, texte, tagsVon, regeln } = useData()
   const { betraegeNachtragen, betraegeErmitteln } = useAktionen()
   const [lauf, setLauf] = useState(null)
   const abbruch = useRef(false)
@@ -34,7 +34,7 @@ export default function Auswertung({ onNavigate }) {
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
   const [jahr, setJahr] = useState(() => jahre[0] || '')
   const [tag, setTag] = useState('')
-  const tags = useMemo(() => alleTags(rechnungen), [rechnungen])
+  const tags = useMemo(() => alleTags(rechnungen, tagsVon, regeln).filter((t) => t.n > 0), [rechnungen, tagsVon, regeln])
 
   // Ältere Rechnungen ohne ermittelten Betrag einmalig aus dem gespeicherten Text nachtragen
   const offen = rechnungen.filter((r) => r.betrag === undefined && texte.has(r.id)).length
@@ -42,7 +42,7 @@ export default function Auswertung({ onNavigate }) {
 
   const auswahl = useMemo(() => rechnungen.filter((r) => r.status === 'sortiert'
     && (!jahr || r.datum.startsWith(jahr))
-    && (!tag || (r.tags || []).some((t) => t.toLowerCase() === tag.toLowerCase()))), [rechnungen, jahr, tag])
+    && (!tag || tagsVon(r).some((t) => t.toLowerCase() === tag.toLowerCase()))), [rechnungen, jahr, tag, tagsVon])
 
   const a = useMemo(() => {
     const mit = auswahl.filter((r) => r.betrag != null)
@@ -58,7 +58,7 @@ export default function Auswertung({ onNavigate }) {
       jeA.set(r.aussteller, e)
     }
     const jeT = new Map()
-    for (const r of mit) for (const t of r.tags || []) { const e = jeT.get(t.toLowerCase()) || { name: t, n: 0, summe: 0 }; e.n++; e.summe += r.betrag; jeT.set(t.toLowerCase(), e) }
+    for (const r of mit) for (const t of tagsVon(r)) { const e = jeT.get(t.toLowerCase()) || { name: t, n: 0, summe: 0 }; e.n++; e.summe += r.betrag; jeT.set(t.toLowerCase(), e) }
     const monate = jahr ? new Set(mit.map((r) => r.datum.slice(0, 7))).size : 0
     return {
       summe, anzahl: auswahl.length, mitBetrag: mit.length, ohne: auswahl.length - mit.length,
@@ -67,7 +67,7 @@ export default function Auswertung({ onNavigate }) {
       tags: [...jeT.values()].sort((x, y) => y.summe - x.summe),
       groesste: [...mit].sort((x, y) => y.betrag - x.betrag).slice(0, 5),
     }
-  }, [auswahl, jahr])
+  }, [auswahl, jahr, tagsVon])
   const maxV = Math.max(1, ...a.verlauf.map((x) => x.v))
   const maxA = Math.max(1, ...a.aussteller.map((x) => x.summe))
 
@@ -89,7 +89,7 @@ export default function Auswertung({ onNavigate }) {
               </select>
             </Field>
           )}
-          <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csvHerunterladen([...auswahl].sort((x, y) => x.datum.localeCompare(y.datum)))}>⬇︎ Als CSV (Excel/Numbers)</button>
+          <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csvHerunterladen([...auswahl].sort((x, y) => x.datum.localeCompare(y.datum)), tagsVon)}>⬇︎ Als CSV (Excel/Numbers)</button>
         </div>
         <div className="dashboard-grid">
           <Stat label={`Summe ${jahr || 'gesamt'}${tag ? ` · #${tag}` : ''}`} value={fmtBetrag(a.summe)} sub={`${a.mitBetrag} Rechnungen mit Betrag`} />

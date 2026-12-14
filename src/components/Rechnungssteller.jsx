@@ -2,14 +2,17 @@ import { useMemo, useRef, useState } from 'react'
 import { useData, uid } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { Modal, Ava, RecCard, Empty, Field } from './ui'
+import { TagEingabe, TagChips, alleTags, tagsBereinigen } from './Tags'
 
 const UNERLAUBT = /[\\/:*?"<>|]/
 
 // Editor für eine Regel; optional mit dem Text einer Rechnung zum Anklicken
 export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, onGespeichert }) {
-  const { regeln, setRegeln } = useData()
+  const { regeln, setRegeln, rechnungen, tagsVon } = useData()
   const [name, setName] = useState(regel?.name || vorschlagName || '')
   const [begriffe, setBegriffe] = useState(regel?.suchbegriffe || [])
+  const [tags, setTags] = useState(regel?.tags || [])
+  const tagVorschlaege = useMemo(() => alleTags(rechnungen, tagsVon, regeln).map((t) => t.name), [rechnungen, tagsVon, regeln])
   const [eingabe, setEingabe] = useState('')
   const [fehler, setFehler] = useState('')
   const eingabeRef = useRef(null)
@@ -25,7 +28,7 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
   function dazu(b) {
     b = (b || '').trim()
     if (!b) return
-    if (b.length < 3) { setFehler('Suchbegriffe brauchen mindestens 3 Zeichen.'); return }
+    if (b.length < 3) { setFehler('Erkennungsmerkmale brauchen mindestens 3 Zeichen.'); return }
     setBegriffe((l) => (l.includes(b) ? l : [...l, b])); setEingabe(''); setFehler('')
   }
 
@@ -35,8 +38,8 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
     if (!n) return setFehler('Bitte einen Namen eingeben.')
     if (UNERLAUBT.test(n)) return setFehler('Im Namen sind \\ / : * ? " < > | nicht erlaubt.')
     if (regeln.some((r) => r.id !== regel?.id && r.name.toLowerCase() === n.toLowerCase())) return setFehler(`„${n}“ gibt es schon.`)
-    if (alle.some((b) => b.length < 3)) return setFehler('Suchbegriffe brauchen mindestens 3 Zeichen.')
-    const neu = { id: regel?.id || uid(), name: n, suchbegriffe: alle, auto: false }
+    if (alle.some((b) => b.length < 3)) return setFehler('Erkennungsmerkmale brauchen mindestens 3 Zeichen.')
+    const neu = { ...(regel || {}), id: regel?.id || uid(), name: n, suchbegriffe: alle, tags: tagsBereinigen(tags), auto: false }
     setRegeln((l) => (regel ? l.map((r) => (r.id === regel.id ? neu : r)) : [...l, neu]).sort((a, b) => a.name.localeCompare(b.name, 'de')))
     onGespeichert?.(neu); onClose()
   }
@@ -54,7 +57,12 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
             <input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!name} />
           </Field>
           <div className="field" style={{ marginTop: '0.75rem' }}>
-            <span className="field-label">Suchbegriffe</span>
+            <span className="field-label">Tags</span>
+            <TagEingabe tags={tags} vorschlaege={tagVorschlaege} onChange={setTags} platzhalter="z. B. Telefon, Haus, Steuer" />
+            <span className="field-hint">Gelten automatisch für alle Rechnungen dieses Rechnungsstellers. An der einzelnen Rechnung lassen sie sich ergänzen oder entfernen.</span>
+          </div>
+          <div className="field" style={{ marginTop: '0.9rem' }}>
+            <span className="field-label">Erkennungsmerkmale</span>
             <div className="tags" onClick={() => eingabeRef.current?.focus()}>
               {begriffe.map((b, i) => (
                 <span key={b} className="tag">{b}<button type="button" onClick={() => setBegriffe((l) => l.filter((_, j) => j !== i))} aria-label="Entfernen">✕</button></span>
@@ -66,14 +74,14 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
                   else if (e.key === 'Backspace' && !eingabe && begriffe.length) setBegriffe((l) => l.slice(0, -1))
                 }} />
             </div>
-            {!begriffe.length && <span className="field-hint" style={{ color: '#b45309' }}>Ohne Suchbegriff wird dieser Rechnungssteller nicht automatisch erkannt.</span>}
-            <span className="field-hint">Text, der nur auf Rechnungen dieses Absenders vorkommt – am besten Firmenname mit Rechtsform, USt-IdNr. oder IBAN. Nicht den eigenen Namen oder die eigene Adresse verwenden.</span>
+            {!begriffe.length && <span className="field-hint" style={{ color: '#b45309' }}>Ohne Erkennungsmerkmal wird dieser Rechnungssteller nicht automatisch erkannt.</span>}
+            <span className="field-hint">Woran die App Rechnungen dieses Absenders erkennt (nicht sichtbar an den Rechnungen): Text, der nur auf seinen Rechnungen vorkommt – am besten Firmenname mit Rechtsform, USt-IdNr. oder IBAN. Nicht den eigenen Namen oder die eigene Adresse verwenden.</span>
           </div>
           {fehler && <p className="form-error" style={{ marginTop: '0.5rem' }}>{fehler}</p>}
         </div>
         {text != null && (
           <div className="editor-text">
-            <div className="field-label">Text der Rechnung – Zeile antippen übernimmt sie ins Eingabefeld</div>
+            <div className="field-label">Text der Rechnung – Zeile antippen übernimmt sie als Erkennungsmerkmal</div>
             {vorschlaege.length > 0 && <div className="vorschlaege">{vorschlaege.map((v) => <button key={v} type="button" className="vorschlag" onClick={() => dazu(v)}>+ {v}</button>)}</div>}
             <div className="textzeilen">
               {zeilen.length ? zeilen.map((z) => <div key={z} onClick={() => { setEingabe(z); eingabeRef.current?.focus() }} title={z}>{z}</div>) : <div className="muted">(kein Text erkannt)</div>}
@@ -144,7 +152,7 @@ export default function Rechnungssteller({ onNavigate }) {
           </div>
           <input ref={jsonRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) macRegeln(f) }} />
         </div>
-        <p className="small muted">Eine Rechnung wird einem Rechnungssteller zugeordnet, wenn genau eine Regel passt – also einer ihrer Suchbegriffe im Text vorkommt. Trägst du bei einer Rechnung einen Rechnungssteller von Hand ein, landet er automatisch hier (mit Suchbegriffen aus der Rechnung) und wird beim iCloud-Abgleich mitgesichert.</p>
+        <p className="small muted">Eine Rechnung wird einem Rechnungssteller zugeordnet, wenn genau einer passt – also eines seiner Erkennungsmerkmale im Text vorkommt. Seine Tags erben alle seine Rechnungen. Trägst du bei einer Rechnung einen Rechnungssteller von Hand ein, landet er automatisch hier (mit Erkennungsmerkmalen aus der Rechnung) und wird beim iCloud-Abgleich mitgesichert.</p>
         {meldung && <div style={{ margin: '0.5rem 0 1rem' }}><RecCard level={meldung.level}>{meldung.text}</RecCard></div>}
         {regeln.length ? (
           <div className="regel-raster">
@@ -154,10 +162,11 @@ export default function Rechnungssteller({ onNavigate }) {
                 <div style={{ minWidth: 0 }}>
                   <strong>{r.name}</strong>
                   {r.auto && <span className="badge badge-info" title="Aus einer manuellen Zuordnung oder einem Ordnernamen übernommen">automatisch</span>}
-                  {!r.suchbegriffe.length && <span className="badge badge-warn" title="Wird nicht automatisch erkannt">ohne Suchbegriff</span>}
+                  {!r.suchbegriffe.length && <span className="badge badge-warn" title="Wird nicht automatisch erkannt">ohne Erkennungsmerkmal</span>}
                   <div className="small muted">{anzahl[r.name] || 0} {(anzahl[r.name] || 0) === 1 ? 'Rechnung' : 'Rechnungen'}
                     {anzahl[r.name] ? <> · <button className="link" onClick={(e) => { e.stopPropagation(); onNavigate('rechnungen', { aussteller: r.name }) }}>ansehen</button></> : null}</div>
-                  <div className="tag-liste">{r.suchbegriffe.map((b) => <span key={b} className="tag klein" title={b}>{b}</span>)}</div>
+                  <TagChips tags={r.tags} klein />
+                  {r.suchbegriffe.length > 0 && <div className="erkennung small muted" title={r.suchbegriffe.join(' · ')}>Erkennung: {r.suchbegriffe.join(' · ')}</div>}
                 </div>
               </div>
             ))}

@@ -49,7 +49,7 @@ function Baum({ liste, art, wahl, onWahl }) {
 }
 
 export default function Rechnungen({ params = {}, nurPruefen = false }) {
-  const { rechnungen, texte, zuPruefen } = useData()
+  const { rechnungen, texte, zuPruefen, tagsVon, regeln } = useData()
   const { erneutPruefen } = useAktionen()
   const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null, tag: params.tag || null, ohneBetrag: !!params.ohneBetrag })
   const [suche, setSuche] = useState('')
@@ -59,26 +59,26 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
 
   const basis = useMemo(() => rechnungen.filter((r) => (nurPruefen ? r.status === 'pruefen' : true)), [rechnungen, nurPruefen])
   const jahre = useMemo(() => [...new Set(basis.map(jahrVon).filter(Boolean))].sort().reverse(), [basis])
-  const tags = useMemo(() => alleTags(basis), [basis])
+  const tags = useMemo(() => alleTags(basis, tagsVon, nurPruefen ? [] : regeln).filter((t) => t.n > 0), [basis, tagsVon, regeln, nurPruefen])
   const aussteller = useMemo(() => [...new Set(basis.map((r) => r.aussteller).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [basis])
 
   const liste = useMemo(() => {
     const q = suche.trim().toLowerCase()
     let l = basis.filter((r) => (!wahl.jahr || jahrVon(r) === wahl.jahr) && (!wahl.aussteller || r.aussteller === wahl.aussteller)
-      && (!wahl.tag || (r.tags || []).some((t) => t.toLowerCase() === wahl.tag.toLowerCase()))
+      && (!wahl.tag || tagsVon(r).some((t) => t.toLowerCase() === wahl.tag.toLowerCase()))
       && (!wahl.ohneBetrag || r.betrag == null))
     if (q.startsWith('#')) {
       // #tag sucht nur in den Tags
       const t = q.slice(1)
-      l = l.filter((r) => (r.tags || []).some((x) => x.toLowerCase().includes(t)))
+      l = l.filter((r) => tagsVon(r).some((x) => x.toLowerCase().includes(t)))
     } else if (q) {
-      l = l.filter((r) => [r.aussteller, r.dateiname, fmtDatum(r.datum), r.datum, ...(r.tags || [])].some((x) => x && x.toLowerCase().includes(q)) || (texte.get(r.id) || '').toLowerCase().includes(q))
+      l = l.filter((r) => [r.aussteller, r.dateiname, fmtDatum(r.datum), r.datum, ...tagsVon(r)].some((x) => x && x.toLowerCase().includes(q)) || (texte.get(r.id) || '').toLowerCase().includes(q))
     }
     const nachA = gruppe === 'aussteller' && !wahl.aussteller
     return l.sort(nachA
       ? (a, b) => (a.aussteller ? 0 : 1) - (b.aussteller ? 0 : 1) || (a.aussteller || '').localeCompare(b.aussteller || '', 'de') || (b.datum || '').localeCompare(a.datum || '')
       : (a, b) => (b.datum || '0').localeCompare(a.datum || '0') || (b.hinzugefuegt || 0) - (a.hinzugefuegt || 0))
-  }, [basis, wahl, suche, texte, gruppe])
+  }, [basis, wahl, suche, texte, gruppe, tagsVon])
 
   const gruppeVon = (r) => (gruppe === 'aussteller' && !wahl.aussteller
     ? r.aussteller || 'Ohne Rechnungssteller'
@@ -157,7 +157,7 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
                     <span className="zeile-text">
                       <strong className="ellipsis">{r.aussteller || r.dateiname}{r.status === 'pruefen' && <span className="badge badge-warn">zu prüfen</span>}</strong>
                       <span className="small muted ellipsis">{r.status === 'pruefen' ? r.hinweis : r.dateiname}</span>
-                      <TagChips tags={r.tags} klein />
+                      <TagChips tags={tagsVon(r)} klein />
                     </span>
                     <span className="zeile-datum">{fmtDatum(r.datum)}<span className={`zeile-betrag${r.betrag == null ? ' leer' : ''}`}>{r.betrag == null ? 'kein Betrag' : fmtBetrag(r.betrag)}</span></span>
                     <span className="zeile-groesse small muted">{groesse(r.groesse)}</span>
