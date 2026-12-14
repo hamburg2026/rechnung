@@ -1,4 +1,4 @@
-import { useState, Component } from 'react'
+import { useState, useEffect, Component } from 'react'
 import { THEMES, applyTheme, loadTheme } from './theme'
 import { DataProvider, useData } from './DataContext'
 import Uebersicht from './components/Uebersicht'
@@ -195,6 +195,9 @@ function Oberflaeche({ onLock }) {
 
   function handleTheme(id) { applyTheme(id); setTheme(id) }
 
+  const [neueVersion, setNeueVersion] = useState(() => !!window.__neueVersion)
+  useEffect(() => { const f = () => setNeueVersion(true); window.addEventListener('neue-version', f); return () => window.removeEventListener('neue-version', f) }, [])
+
   return (
     <div className="app-layout">
       <aside className="sidebar">
@@ -232,11 +235,18 @@ function Oberflaeche({ onLock }) {
           <button className="print-btn" onClick={onLock} style={{ marginTop: '0.4rem', opacity: 0.75 }}>
             <span className="nav-icon">🔒</span>Sperren
           </button>
+          <div className="version">Version {__VERSION__}</div>
         </div>
       </aside>
 
       <div className="main-content">
         <div className="content-area">
+          {neueVersion && (
+            <div className="banner banner-info">
+              <span>Eine neue Version der App ist da.</span>
+              <button onClick={() => { window.__updateSW?.(true); setTimeout(() => window.location.reload(), 1500) }}>Jetzt aktualisieren</button>
+            </div>
+          )}
           <h1 className="page-title">{current.icon} {current.label}</h1>
           <CurrentComponent key={nav.n} params={nav.params} onNavigate={go} />
         </div>

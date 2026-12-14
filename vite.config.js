@@ -5,13 +5,17 @@ import { VitePWA } from 'vite-plugin-pwa'
 // Relativer Pfad: funktioniert unabhängig von Groß-/Kleinschreibung des Repository-Namens
 const base = process.env.GITHUB_PAGES === 'true' ? './' : '/'
 
+const stand = process.env.APP_VERSION || new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' })
+
 export default defineConfig({
   base,
+  define: { __VERSION__: JSON.stringify(stand) },
   worker: { format: 'es' },
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icons/icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Rechnungsablage',

@@ -637,6 +637,10 @@ button.danger, .btn-ghost.danger { color: #b91c1c; }
 .erkannter-text summary { cursor: pointer; font-size: .85rem; color: var(--color-primary); }
 .erkannter-text pre { white-space: pre-wrap; font: .75rem/1.4 ui-monospace, Menlo, monospace; background: var(--color-bg); border-radius: 8px; padding: .6rem; max-height: 300px; overflow: auto; margin-top: .4rem; }
 
+/* Versionsstand */
+.version { color: rgba(255,255,255,.45); font-size: .68rem; padding: .5rem 1rem 0; }
+@media (max-width: 768px) { .version { display: none; } }
+
 /* Tags */
 .tag.geerbt { border-style: dashed; }
 .erkennung { margin-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .72rem; }
