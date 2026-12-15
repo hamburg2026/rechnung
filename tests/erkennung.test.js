@@ -213,3 +213,28 @@ KL.1
     ['0,75l WEISSWEIN TROCKEN', 44.34, 'Wein / Sekt'], ['8x45 KUECHENROLLE', 4.49, 'Drogerie'], ['1kg PFIRSICHE ES', 1.99, 'Obst / Gemuese']])
   assert.deepEqual([p[0].einzel, p[0].regulaer, p[0].menge], [7.39, 7.79, 6])
 })
+
+test('Zweizeiler mit EAN (Baumarkt), Lesefehler der Texterkennung, Rabatte nach der Zwischensumme', () => {
+  const p = findePositionen(`Lieferdatum = Kassenbondatum
+01234. 10 1234. 0003 19.07.2026 12:23:33
+4000000000011 Rasenmäher Akku 40V
+1 ST 1Bw 299,49
+4000000000028 Stauden/Gräser |. S.
+#3 ST a 10,99 !A 32,97
+4000000000035 Blumenzwiebeln Mix
+4ST a 4,49 1A 17,9
+4000000000042 Olivenbaum e
+18T 1B led -
+4000000000059 Blumenerde 40l t
+15T 1B 9,49
+Zwischensumme in € 359,85
+Coupon Rabatt 5,00 % 18,00-
+Coupon-Nummer 1234567890
+Kundenkarte Rabatt 1 %
+von 341,85 = 3,42-
+Endsumme 338,43
+Karte *xxx1234`)
+  assert.deepEqual(p.map((x) => [x.text, x.menge, x.betrag]), [
+    ['Rasenmäher Akku 40V', 1, 299.49], ['Stauden/Gräser', 3, 32.97], ['Blumenzwiebeln Mix', 4, 17.96],
+    ['Blumenerde 40l', 1, 9.49], ['Coupon Rabatt 5,00 %', undefined, -18], ['Kundenkarte Rabatt 1 %', undefined, -3.42]])
+})

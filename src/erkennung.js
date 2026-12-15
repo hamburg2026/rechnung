@@ -185,6 +185,46 @@ const POS_GRUPPE = /^\*{2,}\s*(.+?)\s*\*{2,}$/
 const POS_TABELLE_MWST = /^(\d{1,3})\s+([A-Z0-9][A-Z0-9-]{3,})\s+(.*?\p{L}.*?)\s+(\d+)\s+(\d+[.,]\d{2})\s+(?:(\d{1,2}(?:[.,]\d+)?)\s+)?(\d{1,2}[.,]\d{2})\s+(\d+[.,]\d{2})$/u
 const DEZ = (t) => Number(String(t).replace(',', '.'))
 
+// Zweizeiler (z. B. Baumarkt): Zeile 1 = EAN + Bezeichnung, Zeile 2 = Menge ST [à Einzelpreis] MwSt Betrag.
+// Tolerant gegenüber typischen Lesefehlern der Texterkennung („15T“ = „1 ST“, „17,9“ statt „17,96“).
+const EAN_ZEILE = /^(\d{8,14})\s+(.*\p{L}.*)$/u
+const EAN_PREIS = /^[^\p{L}\d]*(\d{1,3})?\s*(?:ST|5T|8T|STK|STÜCK)\b(.*)$/iu
+const EAN_BETRAG = /(-?\d{1,5}[,.]\d{1,2})\s*-?\s*$/
+const EAN_EINZEL = /[aà@]\s*(\d+[,.]\d{2})\b/
+const OCR_REST = /(\s+(?:\S*[^\p{L}\p{N}\s]\S*|\p{L}))+$/u
+const RABATT = /rabatt|nachlass|coupon|gutschein/i
+
+function eanPositionen(zeilen) {
+  const out = []
+  let name = null, nachSumme = -1
+  for (let i = 0; i < zeilen.length; i++) {
+    const z = zeilen[i]
+    if (nachSumme >= 0) {
+      // nach der Zwischensumme nur noch Rabattzeilen (Betrag mit Minus, ggf. in der Folgezeile)
+      if (i - nachSumme > 6 || /^end|^gesamt|^summe|^zu\s+zahlen|^karte|^bar\b/i.test(z)) break
+      if (!RABATT.test(z) || /nummer/i.test(z)) continue
+      const hier = z.match(/(\d+[,.]\d{2})\s*-\s*$/), dann = zeilen[i + 1]?.match(/(\d+[,.]\d{2})\s*-\s*$/)
+      const b = hier || dann
+      if (b) out.push({ text: z.replace(/\s*(\d+[,.]\d{2})\s*-\s*$/, '').trim(), betrag: -DEZ(b[1]) })
+      continue
+    }
+    if (/^(zwischen)?summe|^zwischensumme/i.test(z)) { if (out.length) nachSumme = i; continue }
+    const e = z.match(EAN_ZEILE)
+    if (e) { name = e[2].replace(OCR_REST, '').trim(); continue }
+    const p = name && z.match(EAN_PREIS)
+    if (!p) continue
+    const b = p[2].match(EAN_BETRAG)
+    if (!b) { name = null; continue } // Preiszeile unlesbar
+    const menge = p[1] ? Number(p[1]) : 1
+    const einzel = p[2].match(EAN_EINZEL) ? DEZ(p[2].match(EAN_EINZEL)[1]) : null
+    let betrag = DEZ(b[1])
+    if (einzel != null && Math.abs(menge * einzel - betrag) < 0.1) betrag = Math.round(menge * einzel * 100) / 100
+    out.push({ text: name, betrag, menge, einzel: einzel ?? Math.round((betrag / menge) * 100) / 100 })
+    name = null
+  }
+  return out.some((p) => p.betrag > 0) ? out : []
+}
+
 function mwstZeile(zeile) {
   const m = zeile.match(POS_TABELLE_MWST)
   if (!m) return null
@@ -199,6 +239,7 @@ function mwstZeile(zeile) {
 }
 
 export function findePositionen(text) {
+  const ean = eanPositionen(String(text || '').split('\n').map((z) => z.replace(/\s+/g, ' ').trim()).filter(Boolean))
   const positionen = [], tabelle = []
   let offeneMenge = null, gestoppt = false, gruppe = null
   for (const roh of String(text || '').split('\n')) {
@@ -244,11 +285,11 @@ export function findePositionen(text) {
     positionen.push(p)
   }
   // Gibt es Tabellenzeilen, sind die übrigen Treffer Summen- oder Hinweiszeilen
-  return tabelle.length ? tabelle : positionen
+  return tabelle.length ? tabelle : ean.length ? ean : positionen
 }
 
 // Stand der Positionsregeln – steigt, wenn sich die Regeln ändern (vorhandene Rechnungen werden dann neu gelesen)
-export const POS_REGELSTAND = 6
+export const POS_REGELSTAND = 7
 
 // Passt die Summe der Positionen zum Gesamtbetrag? 'ok' | 'netto' (Positionen ohne MwSt.) | 'abweichung'
 export function positionsPruefung(pos, betrag) {
