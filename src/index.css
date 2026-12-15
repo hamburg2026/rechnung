@@ -655,6 +655,7 @@ button.klein { padding: .3rem .65rem; font-size: .8rem; }
 .produkt-zeile { cursor: pointer; }
 .produkt-zeile:hover td { background: var(--color-bg); }
 .verlauf td { background: var(--color-bg); font-size: .82rem; }
+.aktion { color: #15803d; }
 .trend-hoch { color: #b91c1c; } .trend-runter { color: #15803d; }
 
 @media (max-width: 600px) {

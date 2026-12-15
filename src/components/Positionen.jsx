@@ -58,7 +58,7 @@ export default function Positionen({ r }) {
           {pos.map((p, i) => (
             <Fragment key={i}>
               {p.gruppe && p.gruppe !== pos[i - 1]?.gruppe && <tr className="pos-gruppe"><td colSpan={2}>{p.gruppe}</td></tr>}
-              <tr><td>{p.text}{p.menge != null && <div className="small muted">{mengeText(p.menge)} × {fmtBetrag(p.einzel)}</div>}</td><td className="zahl">{fmtBetrag(p.betrag)}</td></tr>
+              <tr><td>{p.text}{p.menge != null && <div className="small muted">{mengeText(p.menge)} × {fmtBetrag(p.einzel)}{p.regulaer ? <span className="aktion"> Aktion statt {fmtBetrag(p.regulaer)}</span> : null}</div>}</td><td className="zahl">{fmtBetrag(p.betrag)}</td></tr>
             </Fragment>
           ))}
           <tr className="summe"><td>Summe Positionen</td><td className="zahl">{fmtBetrag(summe)}</td></tr>

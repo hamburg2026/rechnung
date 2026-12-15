@@ -198,3 +198,18 @@ test('Tabellenzeilen werden auch übernommen, wenn Menge × Einzelpreis nicht ge
 Summe 5,86`)
   assert.deepEqual(p.map((x) => [x.text, x.betrag]), [['BANANEN LOSE', 3.46], ['ZITRONEN 500g NETZ', 2.4]])
 })
+
+test('Tabellenzeilen mit Kennzeichen am Ende (*, W) und Warenkontrollschein-Rahmen', () => {
+  const p = findePositionen(`*** ANFANG WARENKONTROLLSCHEIN *** 1/0/0001/000001 (1-000001) SelfScanningWS
+**** Wein / Sekt ****
+111111.1 9400000000001 0,75l WEISSWEIN TROCKEN  KT  7,790  6  46,74  1  46,74 A  7,390 *
+**** Drogerie ****
+222222.2 7300000000002 8x45 KUECHENROLLE  BT  4,490  1  4,49  1  4,49 A  4,490  W
+**** Obst / Gemuese ****
+333333.3 8400000000003 1kg PFIRSICHE ES  SH  1,990  1  1,99  1  1,99 B  1,990
+KL.1
+*** ENDE WARENKONTROLLSCHEIN *** Zwischensumme: 50,82`)
+  assert.deepEqual(p.map((x) => [x.text, x.betrag, x.gruppe]), [
+    ['0,75l WEISSWEIN TROCKEN', 44.34, 'Wein / Sekt'], ['8x45 KUECHENROLLE', 4.49, 'Drogerie'], ['1kg PFIRSICHE ES', 1.99, 'Obst / Gemuese']])
+  assert.deepEqual([p[0].einzel, p[0].regulaer, p[0].menge], [7.39, 7.79, 6])
+})

@@ -178,7 +178,7 @@ const zahl = (t) => Number(String(t).replace(/\.(?=\d{3}(\D|$))/g, '').replace('
 
 // Tabellenzeile (z. B. Metro, Großhandel):
 // [+] Art.-Nr. [EAN] Bezeichnung Einheit Einzelpreis Menge Betrag Anzahl Gesamt [MwSt] [Grundpreis]
-const POS_TABELLE = /^\+?\s*(?:\d{3,8}(?:\.\d)?\s+)?(?:\d{8,14}\s+)?(.*?\p{L}.*?)\s+([A-ZÄÖÜ]{1,3})\s+(\d+,\d{2,3})\s+(\d+(?:,\d+)?)\s+(-?\d+,\d{2})\s+(\d+)\s+(-?\d+,\d{2})(?:\s*[A-D])?(?:\s+\d+,\d{2,3})?\s*$/u
+const POS_TABELLE = /^\+?\s*(?:\d{3,8}(?:\.\d)?\s+)?(?:\d{8,14}\s+)?(.*?\p{L}.*?)\s+([A-ZÄÖÜ]{1,3})\s+(\d+,\d{2,3})\s+(\d+(?:,\d+)?)\s+(-?\d+,\d{2})\s+(\d+)\s+(-?\d+,\d{2})(?:\s*[A-D])?(?:\s+(\d+,\d{2,3}))?((?:\s+[A-Z*]{1,3})*)\s*$/u
 const POS_GRUPPE = /^\*{2,}\s*(.+?)\s*\*{2,}$/
 // Tabellenzeile mit Positionsnummer (z. B. Onlineshop/Fanshop, Dezimalpunkt):
 // Pos. Art.-Nr. Bezeichnung [Größe] Menge Preis [Rabatt %] MwSt % Netto
@@ -205,7 +205,7 @@ export function findePositionen(text) {
     const zeile = roh.replace(/\s+/g, ' ').trim()
     if (!zeile) continue
     const g = zeile.match(POS_GRUPPE)
-    if (g) { gruppe = g[1]; continue }
+    if (g) { if (!/^(anfang|ende)\b/i.test(g[1])) gruppe = g[1]; continue }
     // Tabellenzeilen sind eindeutig aufgebaut und gelten überall auf der Rechnung
     const tm = mwstZeile(zeile)
     if (tm) { tabelle.push({ ...tm, ...(gruppe ? { gruppe } : {}) }); continue }
@@ -213,8 +213,14 @@ export function findePositionen(text) {
     if (t) {
       // Zeile immer übernehmen; maßgeblich ist der Zeilenbetrag auf der Rechnung
       // (Menge × Einzelpreis muss nicht aufgehen, z. B. bei Gewichtsware, Gebinden, Rabatten)
-      const einzel = zahl(t[3]), menge = zahl(t[4]) * Number(t[6]), betrag = Math.round(zahl(t[7]) * 100) / 100
-      tabelle.push({ text: t[1].trim(), betrag, menge, einzel: Math.round(einzel * 1000) / 1000, ...(gruppe ? { gruppe } : {}) })
+      const einzel = zahl(t[3]), menge = zahl(t[4]) * Number(t[6])
+      let betrag = Math.round(zahl(t[7]) * 100) / 100, stueck = einzel, aktion = null
+      // „*“ = Aktionspreis: letzte Spalte ist der tatsächlich bezahlte (reduzierte) Stückpreis
+      if (t[8] && /\*/.test(t[9] || '') && zahl(t[8]) < einzel) {
+        stueck = zahl(t[8]); aktion = einzel
+        betrag = Math.round(stueck * menge * 100) / 100
+      }
+      tabelle.push({ text: t[1].trim(), betrag, menge, einzel: Math.round(stueck * 1000) / 1000, ...(aktion ? { regulaer: aktion } : {}), ...(gruppe ? { gruppe } : {}) })
       continue
     }
     if (gestoppt) continue
@@ -242,7 +248,7 @@ export function findePositionen(text) {
 }
 
 // Stand der Positionsregeln – steigt, wenn sich die Regeln ändern (vorhandene Rechnungen werden dann neu gelesen)
-export const POS_REGELSTAND = 4
+export const POS_REGELSTAND = 6
 
 // Passt die Summe der Positionen zum Gesamtbetrag? 'ok' | 'netto' (Positionen ohne MwSt.) | 'abweichung'
 export function positionsPruefung(pos, betrag) {

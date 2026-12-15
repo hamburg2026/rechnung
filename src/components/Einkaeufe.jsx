@@ -184,7 +184,7 @@ export default function Einkaeufe({ onNavigate }) {
                       <td>{fmtDatum(x.datum)} · {x.aussteller}<div className="small muted">{x.text}</div></td>
                       <td className="zahl">{x.menge != null ? String(x.menge).replace('.', ',') : '1'}</td>
                       <td className="zahl">{fmtBetrag(x.betrag)}</td>
-                      <td className="zahl opt">{x.einzel != null ? `${fmtBetrag(x.einzel)}/Einh.` : ''}</td>
+                      <td className="zahl opt">{x.einzel != null ? `${fmtBetrag(x.einzel)}/Einh.` : ''}{x.regulaer ? <div className="small aktion">Aktion statt {fmtBetrag(x.regulaer)}</div> : null}</td>
                       <td className="zahl"><button className="link small">Bon öffnen</button></td>
                     </tr>
                   ))}
