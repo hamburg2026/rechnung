@@ -166,7 +166,48 @@ export function findeBetrag(text) {
 
 export const betragAusXml = (t) => { const n = Number(String(t || '').trim()); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null }
 
-export function erkenne({ text = '', eDatum = null, eAussteller = null, eBetrag = null }, regeln, heute = new Date()) {
+// --- Einzelpositionen (z. B. Kassenbon) ----------------------------------------
+// Feste Regeln: Zeile = Bezeichnung + Preis am Zeilenende (ggf. mit Steuerkennzeichen A/B),
+// Mengenzeilen wie „2 x 0,99“ oder „0,456 kg x 1,99 EUR/kg“ gehören zur benachbarten Position,
+// Schluss bei „Summe“, „Zu zahlen“, „Gesamt“ … Adresse, Datum, Steuer- und Zahlungszeilen werden übergangen.
+const POS_STOPP = /^(zwischen)?summe\b|^gesamt|^zu\s+zahlen|^total\b|^endbetrag|^rechnungsbetrag|^bar\b|^ec[-\s]|^karte\b|^kartenzahlung|^girocard|^visa\b|^mastercard|^gegeben|^r(ü|ue)ckgeld|^mwst|^ust\b|^steuer|^netto\b|^brutto\b|^posten\b|^anzahl\s+artikel/i
+const POS_AUSLASSEN = /datum|uhrzeit|\bbon\b|\bkasse\b|beleg|steuer-?nr|ust-?id|\bust\.|\btel\.?\b|telefon|www\.|@|\biban\b|\bbic\b|filiale|markt\s?nr|vielen\s+dank|\d{1,2}[.:]\d{2}[.:]\d{2,4}|\d{1,2}:\d{2}/i
+const POS_ZEILE = /^(.*?\p{L}.*?)\s+(-?\d{1,4}[.,]\d{2})(?:\s*(?:€|EUR))?(?:\s+(?:[A-D]{1,2}|\*|[12]))?\s*$/u
+const POS_MENGE = /^(\d+(?:[.,]\d+)?)\s*(?:stk\.?|st\.?|kg|g)?\s*[xX×*]\s*(\d+[.,]\d{2})(?:\s*(?:€|EUR))?(?:\s*\/\s*kg)?(?:\s+(-?\d+[.,]\d{2}))?/i
+const zahl = (t) => Number(String(t).replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))
+
+export function findePositionen(text) {
+  const positionen = []
+  let offeneMenge = null
+  for (const roh of String(text || '').split('\n')) {
+    const zeile = roh.replace(/\s+/g, ' ').trim()
+    if (!zeile) continue
+    if (POS_STOPP.test(zeile)) { if (positionen.length) break; continue }
+    const mm = zeile.match(POS_MENGE)
+    if (mm) {
+      const menge = zahl(mm[1]), einzel = zahl(mm[2])
+      const vorher = positionen[positionen.length - 1]
+      if (vorher && vorher.menge == null && Math.abs(vorher.betrag - menge * einzel) < 0.02) { vorher.menge = menge; vorher.einzel = einzel }
+      else offeneMenge = { menge, einzel }
+      continue
+    }
+    if (POS_AUSLASSEN.test(zeile)) continue
+    const m = zeile.match(POS_ZEILE)
+    if (!m) continue
+    const name = m[1].replace(/^\d{4,}\s+/, '').replace(/\s+[A-D]$/, '').trim()
+    if (name.length < 2) continue
+    const p = { text: name, betrag: Math.round(zahl(m[2]) * 100) / 100 }
+    if (offeneMenge && Math.abs(p.betrag - offeneMenge.menge * offeneMenge.einzel) < 0.02) { p.menge = offeneMenge.menge; p.einzel = offeneMenge.einzel }
+    offeneMenge = null
+    positionen.push(p)
+  }
+  return positionen
+}
+
+export const positionsSumme = (pos) => Math.round((pos || []).reduce((s, p) => s + (Number(p.betrag) || 0), 0) * 100) / 100
+export const produktSchluessel = (t) => norm(t).replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim()
+
+export function erkenne({ text = '', eDatum = null, eAussteller = null, eBetrag = null, ePositionen = null }, regeln, heute = new Date()) {
   const hinweise = []
   let datum = eDatum, aussteller = null
   if (eDatum) hinweise.push('Datum aus E-Rechnung')
@@ -174,9 +215,13 @@ export function erkenne({ text = '', eDatum = null, eAussteller = null, eBetrag 
   if (!datum) { const r = findeDatum(text, heute); datum = r.datum; hinweise.push(r.hinweis) }
   if (!aussteller) { const r = findeAussteller(text, regeln); aussteller = r.aussteller; hinweise.push(r.hinweis) }
   const betrag = eBetrag ?? findeBetrag(text).betrag
+  // Einzelpositionen: aus der E-Rechnung immer, aus dem Text nur, wenn beim Rechnungssteller eingeschaltet
+  const regel = aussteller ? regeln.find((r) => r.name.toLowerCase() === aussteller.toLowerCase()) : null
+  const positionen = ePositionen?.length ? ePositionen : regel?.positionen ? findePositionen(text) : undefined
   return {
     datum, aussteller, status: datum && aussteller ? 'sortiert' : 'pruefen', hinweis: hinweise.join('; '),
     betrag, betragQuelle: betrag == null ? null : eBetrag != null ? 'E-Rechnung' : 'Text',
+    ...(positionen ? { positionen, positionenQuelle: ePositionen?.length ? 'E-Rechnung' : 'Text' } : {}),
   }
 }
 
@@ -215,14 +260,24 @@ const kompaktDatum = (t) => {
 export function eRechnungAusDokument(doc) {
   const alle = (name) => Array.from(doc.getElementsByTagNameNS('*', name))
   const root = doc.documentElement
-  if (!root) return { eDatum: null, eAussteller: null, eBetrag: null }
+  if (!root) return { eDatum: null, eAussteller: null, eBetrag: null, ePositionen: null }
   if (root.localName === 'CrossIndustryInvoice') {
     const dt = alle('IssueDateTime')[0]
     const ds = dt && Array.from(dt.getElementsByTagNameNS('*', 'DateTimeString'))[0]
     const seller = alle('SellerTradeParty')[0]
     const name = seller && Array.from(seller.childNodes).find((n) => n.localName === 'Name')
     const summe = alle('GrandTotalAmount')[0] || alle('DuePayableAmount')[0]
-    return { eDatum: kompaktDatum(ds?.textContent), eAussteller: name?.textContent?.trim() || null, eBetrag: betragAusXml(summe?.textContent) }
+    const kind = (el, n) => el && Array.from(el.getElementsByTagNameNS('*', n))[0]
+    const ePositionen = alle('IncludedSupplyChainTradeLineItem').map((li) => {
+      const preis = kind(li, 'NetPriceProductTradePrice') || kind(li, 'GrossPriceProductTradePrice')
+      return {
+        text: kind(kind(li, 'SpecifiedTradeProduct'), 'Name')?.textContent?.trim() || 'Position',
+        menge: Number(kind(li, 'BilledQuantity')?.textContent) || undefined,
+        einzel: betragAusXml(kind(preis, 'ChargeAmount')?.textContent) ?? undefined,
+        betrag: Number(kind(li, 'LineTotalAmount')?.textContent) || 0,
+      }
+    })
+    return { eDatum: kompaktDatum(ds?.textContent), eAussteller: name?.textContent?.trim() || null, eBetrag: betragAusXml(summe?.textContent), ePositionen: ePositionen.length ? ePositionen : null }
   }
   const issue = Array.from(root.childNodes).find((n) => n.localName === 'IssueDate')
   const sup = alle('AccountingSupplierParty')[0]
@@ -232,7 +287,14 @@ export function eRechnungAusDokument(doc) {
     name = reg?.textContent?.trim() || null
   }
   const summe = alle('TaxInclusiveAmount')[0] || alle('PayableAmount')[0]
-  return { eDatum: kompaktDatum(issue?.textContent), eAussteller: name, eBetrag: betragAusXml(summe?.textContent) }
+  const kind = (el, n) => el && Array.from(el.getElementsByTagNameNS('*', n))[0]
+  const ePositionen = alle('InvoiceLine').map((li) => ({
+    text: kind(kind(li, 'Item'), 'Name')?.textContent?.trim() || 'Position',
+    menge: Number(kind(li, 'InvoicedQuantity')?.textContent) || undefined,
+    einzel: betragAusXml(kind(kind(li, 'Price'), 'PriceAmount')?.textContent) ?? undefined,
+    betrag: Number(kind(li, 'LineExtensionAmount')?.textContent) || 0,
+  }))
+  return { eDatum: kompaktDatum(issue?.textContent), eAussteller: name, eBetrag: betragAusXml(summe?.textContent), ePositionen: ePositionen.length ? ePositionen : null }
 }
 
 // --- Dateinamen und Ablage --------------------------------------------------

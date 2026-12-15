@@ -7,6 +7,7 @@ import { groesse } from '../daten'
 import { RegelEditor } from './Rechnungssteller'
 import { Field, RecCard, fmtDatum, fmtBetrag, parseBetrag, betragText } from './ui'
 import { TagEingabe, alleTags, tagsZerlegen } from './Tags'
+import Positionen from './Positionen'
 
 function PdfSeiten({ buffer }) {
   const box = useRef(null)
@@ -154,6 +155,7 @@ export default function Detail({ id, onClose }) {
               {tagsDesAusstellers(r.aussteller).length > 0 && <>Gestrichelt umrandete Tags kommen vom Rechnungssteller „{r.aussteller}“ – hier entfernen gilt nur für diese Rechnung. </>}
               Werden sofort gespeichert. In der Liste nach <code>#Tag</code> suchen oder links filtern.
             </p>
+            <Positionen r={r} />
             <h3 className="subhead">Datei</h3>
             <div className="btn-row">
               <button className="btn-secondary" onClick={herunterladen} disabled={!buffer}>⬇︎ Herunterladen</button>

@@ -2,7 +2,7 @@
 import { useCallback, useRef } from 'react'
 import { useData } from './DataContext'
 import { sha256, liesPdf } from './pdf'
-import { erkenne, ausAblagePfad, findeBetrag } from './erkennung'
+import { erkenne, ausAblagePfad, findeBetrag, findePositionen } from './erkennung'
 import { pdfSpeichern, pdfLaden } from './db'
 import { lsGet } from './lsGet'
 
@@ -42,8 +42,11 @@ export function useAktionen() {
           const g = await liesPdf(buf, melde).catch(() => ({ text: '', quelle: 'PDF-Text' }))
           await merkeText(id, g.text || '')
           const b = g.eBetrag ?? findeBetrag(g.text || '').betrag
+          const regel = regelnRef.current.find((x) => x.name.toLowerCase() === ablage.aussteller.toLowerCase())
+          const pos = g.ePositionen?.length ? g.ePositionen : regel?.positionen ? findePositionen(g.text || '') : undefined
           rec = { datum: ablage.datum, aussteller: ablage.aussteller, status: 'sortiert', hinweis: 'aus Mac-Ablage übernommen', quelle: 'Mac-Ablage', seiten: g.seiten,
-            betrag: b, betragQuelle: b == null ? null : g.eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag: g.eBetrag ?? null }
+            betrag: b, betragQuelle: b == null ? null : g.eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag: g.eBetrag ?? null,
+            ...(pos ? { positionen: pos, positionenQuelle: g.ePositionen?.length ? 'E-Rechnung' : 'Text', ePositionen: g.ePositionen || null } : {}) }
         } else {
           const g = await liesPdf(buf, melde)
           await merkeText(id, g.text)
@@ -55,7 +58,7 @@ export function useAktionen() {
             e.status = e.datum && e.aussteller ? 'sortiert' : 'pruefen'
             e.hinweis = `${ablage.aussteller ? 'Rechnungssteller aus Ordner' : 'Datum aus Dateiname'}; ${e.hinweis}`
           }
-          rec = { ...e, quelle: g.quelle, seiten: g.seiten, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null }
+          rec = { ...e, quelle: g.quelle, seiten: g.seiten, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null, ePositionen: g.ePositionen || null }
         }
         await pdfSpeichern(id, buf)
         const r = { id, dateiname: file.name, groesse: buf.byteLength, hinzugefuegt: Date.now(), manuell: false, ...rec }
@@ -82,10 +85,11 @@ export function useAktionen() {
         if (!buf) continue
         try { const g = await liesPdf(buf, melden); text = g.text; await merkeText(r.id, text) } catch { continue }
       }
-      const e = erkenne({ text, eDatum: r.eDatum, eAussteller: r.eAussteller, eBetrag: r.eBetrag }, regelnRef.current)
+      const e = erkenne({ text, eDatum: r.eDatum, eAussteller: r.eAussteller, eBetrag: r.eBetrag, ePositionen: r.ePositionen }, regelnRef.current)
       if (e.status === 'sortiert') sortiert++
       const betragNeu = r.betragQuelle === 'manuell' ? {} : { betrag: e.betrag, betragQuelle: e.betragQuelle }
-      aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis, ...betragNeu })
+      const posNeu = e.positionen && r.positionenQuelle !== 'manuell' ? { positionen: e.positionen, positionenQuelle: e.positionenQuelle } : {}
+      aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis, ...betragNeu, ...posNeu })
     }
     return { geprueft: offen.length, sortiert }
   }, [texte, merkeText, aendern])
@@ -130,5 +134,43 @@ export function useAktionen() {
     return { geprueft: i, gefunden, gesamt: offen.length }
   }, [texte, merkeText, aendern])
 
-  return { hinzufuegen, erneutPruefen, betraegeNachtragen, betraegeErmitteln }
+  // Text einer Rechnung holen – gespeichert oder (bei Scans) per Texterkennung
+  const textVon = useCallback(async (r, melde) => {
+    let text = texte.get(r.id), e = { ePositionen: r.ePositionen || null }
+    if (text == null || text.replace(/\s/g, '').length < 40) {
+      const buf = await pdfLaden(r.id)
+      if (!buf) return null
+      const g = await liesPdf(buf, melde)
+      text = g.text; e = { ePositionen: g.ePositionen || null }
+      await merkeText(r.id, text)
+    }
+    return { text, ...e }
+  }, [texte, merkeText])
+
+  // Einzelpositionen einer Rechnung erkennen (unabhängig vom Schalter beim Rechnungssteller)
+  const positionenErkennen = useCallback(async (r, melde) => {
+    const t = await textVon(r, melde)
+    if (!t) return null
+    const pos = t.ePositionen?.length ? t.ePositionen : findePositionen(t.text)
+    aendern(r.id, { positionen: pos, positionenQuelle: t.ePositionen?.length ? 'E-Rechnung' : 'Text', ePositionen: t.ePositionen || null })
+    return pos
+  }, [textVon, aendern])
+
+  // Für alle Rechnungen eines Rechnungsstellers Positionen nachtragen (nicht manuell bearbeitete)
+  const positionenNachtragen = useCallback(async (name, melden, abbruch) => {
+    const offen = lsGet('rechnungen', []).filter((r) => r.aussteller?.toLowerCase() === name.toLowerCase() && r.positionenQuelle !== 'manuell' && !r.positionen?.length)
+    let mit = 0, i = 0
+    for (const r of offen) {
+      if (abbruch?.current) break
+      i++
+      try {
+        const pos = await positionenErkennen(r, (t) => melden?.(`${i} von ${offen.length}${t ? ` – ${t}` : ''}`))
+        if (pos?.length) mit++
+      } catch { /* nächste */ }
+      melden?.(`${i} von ${offen.length}`)
+    }
+    return { geprueft: i, mit }
+  }, [positionenErkennen])
+
+  return { hinzufuegen, erneutPruefen, betraegeNachtragen, betraegeErmitteln, positionenErkennen, positionenNachtragen }
 }

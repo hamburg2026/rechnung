@@ -45,7 +45,7 @@ async function eRechnung(pdf) {
       if (r.eDatum || r.eAussteller || r.eBetrag) return r
     }
   } catch { /* keine Anhänge */ }
-  return { eDatum: null, eAussteller: null, eBetrag: null }
+  return { eDatum: null, eAussteller: null, eBetrag: null, ePositionen: null }
 }
 
 // --- Texterkennung (Tesseract, lokal im Browser) ---------------------------

@@ -104,3 +104,49 @@ test('Suchbegriffe aus manueller Zuordnung ableiten', () => {
   assert.deepEqual(suchbegriffeVorschlagen('ABC', ['']), [])
   assert.equal(autoRegelId('Stadtwerke  Bonn'), autoRegelId('stadtwerke bonn'))
 })
+
+import { findePositionen, positionsSumme, erkenne as erkenne2 } from '../src/erkennung.js'
+
+const REWE = `REWE Markt GmbH
+Hauptstr. 12, 50667 Köln
+UID Nr.: DE812706034
+EUR
+BIO BANANE 1,98 B
+2 Stk x 0,99
+VOLLMILCH 3,5% 1,19 B
+LAUGENBREZEL 0,79 B
+0,456 kg x 3,99 EUR/kg
+GOUDA JUNG 1,82 B
+PFAND 0,25 A
+RABATT -0,30 B
+--------------------------
+SUMME EUR 5,73
+Geg. EC-Cash EUR 5,73
+Steuer % Netto Steuer Brutto
+B= 7,0% 5,12 0,36 5,48
+Datum: 15.12.2026 Uhrzeit: 14:23:11
+Bon-Nr.: 4711`
+
+test('Kassenbon: Positionen mit Mengenzeilen, Pfand, Rabatt; Schluss bei SUMME', () => {
+  const p = findePositionen(REWE)
+  assert.deepEqual(p.map((x) => x.text), ['BIO BANANE', 'VOLLMILCH 3,5%', 'LAUGENBREZEL', 'GOUDA JUNG', 'PFAND', 'RABATT'])
+  const n = Object.fromEntries(p.map((x) => [x.text, x]))
+  assert.equal(n['BIO BANANE'].betrag, 1.98); assert.equal(n['BIO BANANE'].menge, 2); assert.equal(n['BIO BANANE'].einzel, 0.99)
+  assert.equal(n['GOUDA JUNG'].menge, 0.456); assert.equal(n['GOUDA JUNG'].einzel, 3.99)
+  assert.equal(n.PFAND.betrag, 0.25); assert.equal(n.RABATT.betrag, -0.3)
+  assert.ok(!p.some((x) => /SUMME|Steuer|Datum|Hauptstr/i.test(x.text)))
+  assert.equal(positionsSumme(p), 5.73)
+})
+
+test('Mengenzeile vor der Position (Aldi-Stil)', () => {
+  const p = findePositionen('ALDI SÜD\n3 x 0,49\nJOGHURT NATUR 1,47 A\nBROT 1,29 A\nSumme 2,76')
+  assert.deepEqual(p, [{ text: 'JOGHURT NATUR', betrag: 1.47, menge: 3, einzel: 0.49 }, { text: 'BROT', betrag: 1.29 }])
+})
+
+test('Positionen nur bei eingeschaltetem Rechnungssteller oder aus E-Rechnung', () => {
+  const regeln = [{ name: 'REWE', suchbegriffe: ['REWE Markt'], positionen: true }, { name: 'Telekom', suchbegriffe: ['Telekom'] }]
+  assert.equal(erkenne2({ text: REWE }, regeln).positionen.length > 3, true)
+  assert.equal(erkenne2({ text: 'Telekom\nRechnungsdatum 01.12.2026\nGrundgebühr 39,95' }, regeln).positionen, undefined)
+  const e = erkenne2({ text: 'x', eDatum: '2026-01-01', eAussteller: 'Telekom', ePositionen: [{ text: 'A', betrag: 1 }] }, regeln)
+  assert.equal(e.positionenQuelle, 'E-Rechnung')
+})

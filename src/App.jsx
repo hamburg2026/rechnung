@@ -7,6 +7,7 @@ import Hinzufuegen from './components/Hinzufuegen'
 import Rechnungssteller from './components/Rechnungssteller'
 import Export from './components/Export'
 import Auswertung from './components/Auswertung'
+import Einkaeufe from './components/Einkaeufe'
 import DataBackup from './components/DataBackup'
 import Sync from './components/Sync'
 
@@ -65,6 +66,7 @@ const NAV_GROUPS = [
       { id: 'rechnungen',  label: 'Rechnungen',  icon: '🧾', component: Rechnungen },
       { id: 'pruefen',     label: 'Zu prüfen',   icon: '⚠️', component: Pruefen, zaehler: true },
       { id: 'auswertung',  label: 'Auswertung',  icon: '📈', component: Auswertung },
+      { id: 'einkaeufe',   label: 'Einkäufe',    icon: '🛒', component: Einkaeufe },
       { id: 'hinzufuegen', label: 'Hinzufügen',  icon: '➕', component: Hinzufuegen },
     ],
   },

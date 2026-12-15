@@ -641,6 +641,28 @@ button.danger, .btn-ghost.danger { color: #b91c1c; }
 .version { color: rgba(255,255,255,.45); font-size: .68rem; padding: .5rem 1rem 0; }
 @media (max-width: 768px) { .version { display: none; } }
 
+/* Positionen */
+.positionen { margin-top: 1rem; }
+.positionen-kopf { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-bottom: .4rem; }
+button.klein { padding: .3rem .65rem; font-size: .8rem; }
+.positionen-tabelle td.zahl { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.positionen-tabelle tr.summe td { font-weight: 700; border-top: 2px solid var(--color-border); }
+.pos-edit { display: flex; flex-direction: column; gap: .3rem; }
+.pos-edit-kopf, .pos-edit-zeile { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 5.5rem 2rem; gap: .3rem; align-items: center; }
+.pos-edit-kopf { font-size: .72rem; color: var(--color-text-muted); }
+.pos-edit-zeile input { padding: .35rem .45rem; font-size: .85rem; min-width: 0; }
+.produkt-zeile { cursor: pointer; }
+.produkt-zeile:hover td { background: var(--color-bg); }
+.verlauf td { background: var(--color-bg); font-size: .82rem; }
+.trend-hoch { color: #b91c1c; } .trend-runter { color: #15803d; }
+
+@media (max-width: 600px) {
+  .auswertung-tabelle .opt { display: none; }
+  .module-head { flex-wrap: wrap; gap: .5rem; }
+  .seg-mini { flex-wrap: wrap; }
+  .auswertung-tabelle th, .auswertung-tabelle td { padding-left: .4rem; padding-right: .4rem; }
+}
+
 /* Tags */
 .tag.geerbt { border-style: dashed; }
 .erkennung { margin-top: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .72rem; }

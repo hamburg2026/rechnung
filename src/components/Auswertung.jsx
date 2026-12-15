@@ -126,14 +126,14 @@ export default function Auswertung({ onNavigate }) {
         <div className="module">
           <h2>Je Rechnungssteller</h2>
           <table className="auswertung-tabelle">
-            <thead><tr><th>Rechnungssteller</th><th className="zahl">Anzahl</th><th className="zahl">Summe</th><th className="zahl">Ø</th></tr></thead>
+            <thead><tr><th>Rechnungssteller</th><th className="zahl">Anzahl</th><th className="zahl">Summe</th><th className="zahl opt">Ø</th></tr></thead>
             <tbody>
               {a.aussteller.map((x) => (
                 <tr key={x.name} className="klickbar" onClick={() => onNavigate('rechnungen', { aussteller: x.name, jahr: jahr || undefined })}>
                   <td>{x.name}<span className="anteil"><i style={{ width: `${(x.summe / maxA) * 100}%` }} /></span></td>
                   <td className="zahl">{x.n}{x.ohne ? <span className="muted small"> ({x.ohne} ohne)</span> : ''}</td>
                   <td className="zahl"><strong>{fmtBetrag(x.summe)}</strong></td>
-                  <td className="zahl muted">{x.n - x.ohne ? fmtBetrag(x.summe / (x.n - x.ohne)) : '–'}</td>
+                  <td className="zahl muted opt">{x.n - x.ohne ? fmtBetrag(x.summe / (x.n - x.ohne)) : '–'}</td>
                 </tr>
               ))}
             </tbody>
