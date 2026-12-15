@@ -180,6 +180,22 @@ const zahl = (t) => Number(String(t).replace(/\.(?=\d{3}(\D|$))/g, '').replace('
 // [+] Art.-Nr. [EAN] Bezeichnung Einheit Einzelpreis Menge Betrag Anzahl Gesamt [MwSt] [Grundpreis]
 const POS_TABELLE = /^\+?\s*(?:\d{3,8}(?:\.\d)?\s+)?(?:\d{8,14}\s+)?(.*?\p{L}.*?)\s+([A-ZÄÖÜ]{1,3})\s+(\d+,\d{2,3})\s+(\d+(?:,\d+)?)\s+(-?\d+,\d{2})\s+(\d+)\s+(-?\d+,\d{2})(?:\s*[A-D])?(?:\s+\d+,\d{2,3})?\s*$/u
 const POS_GRUPPE = /^\*{2,}\s*(.+?)\s*\*{2,}$/
+// Tabellenzeile mit Positionsnummer (z. B. Onlineshop/Fanshop, Dezimalpunkt):
+// Pos. Art.-Nr. Bezeichnung [Größe] Menge Preis [Rabatt %] MwSt % Netto
+const POS_TABELLE_MWST = /^(\d{1,3})\s+([A-Z0-9][A-Z0-9-]{3,})\s+(.*?\p{L}.*?)\s+(\d+)\s+(\d+[.,]\d{2})\s+(?:(\d{1,2}(?:[.,]\d+)?)\s+)?(\d{1,2}[.,]\d{2})\s+(\d+[.,]\d{2})$/u
+const DEZ = (t) => Number(String(t).replace(',', '.'))
+
+function mwstZeile(zeile) {
+  const m = zeile.match(POS_TABELLE_MWST)
+  if (!m) return null
+  const menge = Number(m[4]), einzel = DEZ(m[5]), rabatt = m[6] ? DEZ(m[6]) : 0, mwst = DEZ(m[7]), netto = DEZ(m[8])
+  if (![0, 5, 7, 16, 19].includes(mwst) || rabatt >= 100) return null
+  const brutto = Math.round(menge * einzel * (1 - rabatt / 100) * 100) / 100
+  if (Math.abs(brutto / (1 + mwst / 100) - netto) > 0.02 * Math.max(1, menge)) return null
+  // doppelte Größenangabe am Ende entfernen („… 2025-26 M M“ → „… 2025-26 M“)
+  const name = m[3].trim().replace(/\s+(\S{1,4})\s+\1$/, ' $1')
+  return { text: name, betrag: brutto, menge, einzel: Math.round(einzel * (1 - rabatt / 100) * 100) / 100, ...(rabatt ? { rabatt } : {}) }
+}
 
 export function findePositionen(text) {
   const positionen = [], tabelle = []
@@ -190,6 +206,8 @@ export function findePositionen(text) {
     const g = zeile.match(POS_GRUPPE)
     if (g) { gruppe = g[1]; continue }
     // Tabellenzeilen sind eindeutig aufgebaut und gelten überall auf der Rechnung
+    const tm = mwstZeile(zeile)
+    if (tm) { tabelle.push({ ...tm, ...(gruppe ? { gruppe } : {}) }); continue }
     const t = zeile.match(POS_TABELLE)
     if (t) {
       const einzel = zahl(t[3]), menge = zahl(t[4]) * Number(t[6]), betrag = Math.round(zahl(t[7]) * 100) / 100
@@ -223,7 +241,18 @@ export function findePositionen(text) {
 }
 
 // Stand der Positionsregeln – steigt, wenn sich die Regeln ändern (vorhandene Rechnungen werden dann neu gelesen)
-export const POS_REGELSTAND = 2
+export const POS_REGELSTAND = 3
+
+// Passt die Summe der Positionen zum Gesamtbetrag? 'ok' | 'netto' (Positionen ohne MwSt.) | 'abweichung'
+export function positionsPruefung(pos, betrag) {
+  const s = Math.round((pos || []).reduce((x, p) => x + (Number(p.betrag) || 0), 0) * 100) / 100
+  if (betrag == null || !pos?.length) return { status: 'ok', summe: s, differenz: 0 }
+  const d = Math.round((betrag - s) * 100) / 100
+  // je Position ein Cent Spielraum für Rundungen (z. B. bei Rabatten)
+  if (Math.abs(d) <= Math.max(0.01, 0.01 * pos.length) + 1e-9) return { status: 'ok', summe: s, differenz: d }
+  if (s > 0 && betrag / s >= 1.045 && betrag / s <= 1.195) return { status: 'netto', summe: s, differenz: d }
+  return { status: 'abweichung', summe: s, differenz: d }
+}
 
 export const positionsSumme = (pos) => Math.round((pos || []).reduce((s, p) => s + (Number(p.betrag) || 0), 0) * 100) / 100
 export const produktSchluessel = (t) => norm(t).replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim()

@@ -1,6 +1,7 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
-import { produktSchluessel } from '../erkennung'
+import { produktSchluessel, positionsPruefung } from '../erkennung'
+import { useAktionen } from '../aktionen'
 import { Stat, Empty, Field, fmtBetrag, fmtDatum } from './ui'
 import Detail from './Detail'
 
@@ -20,6 +21,20 @@ function csv(zeilen) {
 
 export default function Einkaeufe({ onNavigate }) {
   const { rechnungen, regeln } = useData()
+  const { teilweiseGelesen, vollstaendigLesen } = useAktionen()
+  const [lesen, setLesen] = useState(null)
+  const abbruch = useRef(false)
+  const [abwOffen, setAbwOffen] = useState(false)
+  const mitPos = useMemo(() => rechnungen.filter((r) => r.positionen?.length), [rechnungen])
+  const flagge = useMemo(() => new Set(regeln.filter((r) => r.positionen).map((r) => r.name.toLowerCase())), [regeln])
+  const teilweise = useMemo(() => teilweiseGelesen(rechnungen.filter((r) => r.positionenQuelle === 'Text' || (r.aussteller && flagge.has(r.aussteller.toLowerCase()) && r.positionenQuelle !== 'entfernt' && r.positionenQuelle !== 'manuell'))), [rechnungen, flagge, teilweiseGelesen])
+  const abweichend = useMemo(() => mitPos.map((r) => ({ r, p: positionsPruefung(r.positionen, r.betrag) })).filter((x) => x.p.status === 'abweichung')
+    .sort((a, b) => (b.r.datum || '').localeCompare(a.r.datum || '')), [mitPos])
+  async function vollstaendig() {
+    abbruch.current = false; setLesen({ text: 'Starte …' })
+    const n = await vollstaendigLesen(teilweise, (t) => setLesen({ text: t }), abbruch)
+    setLesen({ fertig: true, text: `Fertig: ${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} vollständig gelesen.` })
+  }
   const [jahr, setJahr] = useState('')
   const [laden, setLaden] = useState('')
   const [gruppe, setGruppe] = useState('')
@@ -30,9 +45,9 @@ export default function Einkaeufe({ onNavigate }) {
 
   // alle Positionen als flache Liste
   const alle = useMemo(() => rechnungen
-    .filter((r) => r.positionen?.length && r.datum)
-    .flatMap((r) => r.positionen.map((p, i) => ({ ...p, key: produktSchluessel(p.text), datum: r.datum, aussteller: r.aussteller || '–', rid: r.id, nr: i }))), [rechnungen])
-  const jahre = useMemo(() => [...new Set(alle.map((p) => p.datum.slice(0, 4)))].sort().reverse(), [alle])
+    .filter((r) => r.positionen?.length)
+    .flatMap((r) => r.positionen.map((p, i) => ({ ...p, key: produktSchluessel(p.text), datum: r.datum || '', aussteller: r.aussteller || '–', rid: r.id, nr: i }))), [rechnungen])
+  const jahre = useMemo(() => [...new Set(alle.map((p) => p.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), [alle])
   const gruppen = useMemo(() => [...new Set(alle.map((p) => p.gruppe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [alle])
   const laeden = useMemo(() => [...new Set(alle.map((p) => p.aussteller))].sort((a, b) => a.localeCompare(b, 'de')), [alle])
 
@@ -73,8 +88,38 @@ export default function Einkaeufe({ onNavigate }) {
     jeGruppe: [...auswahl.filter((p) => p.gruppe).reduce((m, p) => m.set(p.gruppe, (m.get(p.gruppe) || 0) + p.betrag), new Map()).entries()].sort((a, b) => b[1] - a[1]),
   }), [auswahl])
 
+  const hinweise = (
+    <>
+      {(teilweise.length > 0 || lesen) && (
+        <div className="banner banner-info">
+          <span>{lesen ? <>{!lesen.fertig && '⏳ '}{lesen.text}</> : <><strong>{teilweise.length}</strong> mehrseitige {teilweise.length === 1 ? 'Rechnung wurde' : 'Rechnungen wurden'} bisher nur teilweise gelesen (frühere Version: nur die ersten Seiten) – Produkte von hinteren Seiten fehlen deshalb.</>}</span>
+          {!lesen || lesen.fertig ? (teilweise.length > 0 && <button onClick={vollstaendig}>Vollständig lesen</button>) : <button className="btn-secondary" onClick={() => { abbruch.current = true }}>Abbrechen</button>}
+        </div>
+      )}
+      {abweichend.length > 0 && (
+        <div className="banner">
+          <span><strong>{abweichend.length}</strong> {abweichend.length === 1 ? 'Rechnung, bei der' : 'Rechnungen, bei denen'} die Positionen nicht zum Gesamtbetrag passen – dort fehlen vermutlich Produkte oder Zeilen wurden falsch gelesen.</span>
+          <button className="btn-secondary" onClick={() => setAbwOffen(!abwOffen)}>{abwOffen ? 'Ausblenden' : 'Anzeigen'}</button>
+        </div>
+      )}
+      {abwOffen && abweichend.length > 0 && (
+        <div className="module">
+          <table className="auswertung-tabelle">
+            <thead><tr><th>Rechnung</th><th className="zahl">Positionen</th><th className="zahl">Gesamtbetrag</th><th className="zahl">Differenz</th></tr></thead>
+            <tbody>{abweichend.map(({ r, p }) => (
+              <tr key={r.id} className="produkt-zeile" onClick={() => setOffen(r.id)}>
+                <td>{fmtDatum(r.datum)} · {r.aussteller || r.dateiname}<div className="small muted">{r.positionen.length} Positionen · {r.seiten || '?'} Seite(n)</div></td>
+                <td className="zahl">{fmtBetrag(p.summe)}</td><td className="zahl">{fmtBetrag(r.betrag)}</td><td className="zahl"><strong>{fmtBetrag(p.differenz)}</strong></td>
+              </tr>))}</tbody>
+          </table>
+          <p className="small muted">Antippen öffnet die Rechnung. Unter „Erkannter Text anzeigen“ siehst du, welche Zeilen die App gelesen hat.</p>
+        </div>
+      )}
+    </>
+  )
+
   if (!alle.length) return (
-    <div className="module">
+    <>{hinweise}<div className="module">
       <h2>Noch keine Einkäufe</h2>
       <p>Hier sammelt die App die einzelnen Positionen von Kassenbons und Einkaufsrechnungen – Produkt, Menge und Preis je Zeile – und wertet sie aus.</p>
       <ol className="steps">
@@ -82,11 +127,12 @@ export default function Einkaeufe({ onNavigate }) {
         <li>Oder bei einer einzelnen Rechnung unter <strong>Positionen</strong> auf „Positionen erkennen“ tippen.</li>
       </ol>
       {regeln.some((r) => r.positionen) && <p className="small muted">Eingeschaltet bei: {regeln.filter((r) => r.positionen).map((r) => r.name).join(', ')}</p>}
-    </div>
+    </div>{offen && <Detail id={offen} onClose={() => setOffen(null)} />}</>
   )
 
   return (
     <>
+      {hinweise}
       <div className="module">
         <div className="filterzeile">
           <Field label="Zeitraum"><select value={jahr} onChange={(e) => setJahr(e.target.value)}><option value="">Alle Jahre</option>{jahre.map((j) => <option key={j}>{j}</option>)}</select></Field>

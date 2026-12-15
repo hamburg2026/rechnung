@@ -173,3 +173,20 @@ Zu zahlender Betrag 71,89`
   assert.deepEqual([p[4].menge, p[4].einzel, p[4].betrag, p[4].gruppe], [6, 6.99, 41.94, 'Wein / Sekt'])
   assert.equal(positionsSumme(p), 60.41)
 })
+
+test('Shop-Tabelle mit Positionsnummer, Rabatt und MwSt-Spalte: Nummern vorne weg, Bruttopreis', () => {
+  const t = `Lieferschein / Rechnung
+Pos Artikel Bezeichnung Menge Preis Rabatt MwSt Netto
+1  AB1234  Schal Logo schwarz  1  20.00  19.00  16.81
+2  AB2099  Aufkleber Set 1er  2  5.00  10  19.00  7.56
+Pack
+3  12345678 Trikot Heim 2025-26 M  M  1  59.95  19.00  50.38
+4  AB4100  Flock Name und Nummer 10 MUSTER  1  15.00  19.00  12.61
+Zwischensumme 101.45
+Versand 4.95
+Gesamt 106.40`
+  const p = findePositionen(t)
+  assert.deepEqual(p.map((x) => x.text), ['Schal Logo schwarz', 'Aufkleber Set 1er', 'Trikot Heim 2025-26 M', 'Flock Name und Nummer 10 MUSTER'])
+  assert.deepEqual([p[1].menge, p[1].einzel, p[1].betrag, p[1].rabatt], [2, 4.5, 9, 10])
+  assert.equal(p[2].betrag, 59.95)
+})

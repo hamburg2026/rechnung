@@ -98,7 +98,7 @@ export default function Detail({ id, onClose }) {
       const g = await liesPdf(buffer, setBusy)
       await merkeText(r.id, g.text)
       const e = erkenne(g, regeln)
-      aendern(r.id, { ...e, manuell: false, quelle: g.quelle, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null })
+      aendern(r.id, { ...e, manuell: false, quelle: g.quelle, seiten: g.seiten, textSeiten: g.textSeiten, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null })
       const bt = e.betrag != null ? ` · ${fmtBetrag(e.betrag)}` : ' · kein Betrag gefunden'
       setMeldung({ level: e.status === 'sortiert' ? 'good' : 'neutral', text: e.status === 'sortiert' ? `Erkannt: ${fmtDatum(e.datum)} · ${e.aussteller}${bt}` : `Nicht eindeutig: ${e.hinweis}${bt}` })
     } catch (e) { setMeldung({ level: 'neutral', text: e.message }) } finally { setBusy(null) }

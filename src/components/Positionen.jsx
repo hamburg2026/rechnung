@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
-import { positionsSumme } from '../erkennung'
+import { positionsSumme, positionsPruefung } from '../erkennung'
 import { RecCard, fmtBetrag, parseBetrag, betragText } from './ui'
 
 const mengeText = (m) => (m == null ? '' : String(m).replace('.', ','))
@@ -18,7 +18,7 @@ export default function Positionen({ r }) {
 
   const pos = r.positionen || []
   const summe = positionsSumme(pos)
-  const abweichung = r.betrag != null && pos.length ? Math.round((r.betrag - summe) * 100) / 100 : 0
+  const pruefung = positionsPruefung(pos, r.betrag)
 
   async function erkennen() {
     setBusy('Lese Rechnung …'); setFehler(null)
@@ -64,8 +64,11 @@ export default function Positionen({ r }) {
           <tr className="summe"><td>Summe Positionen</td><td className="zahl">{fmtBetrag(summe)}</td></tr>
         </tbody></table>
       )}
-      {!bearbeiten && pos.length > 0 && Math.abs(abweichung) >= 0.01 && (
-        <p className="small" style={{ color: '#b45309' }}>Weicht um {fmtBetrag(abweichung)} vom Gesamtbetrag ({fmtBetrag(r.betrag)}) ab – evtl. wurde eine Zeile nicht oder falsch gelesen.</p>
+      {!bearbeiten && pruefung.status === 'abweichung' && (
+        <p className="small" style={{ color: '#b45309' }}>Weicht um {fmtBetrag(pruefung.differenz)} vom Gesamtbetrag ({fmtBetrag(r.betrag)}) ab – evtl. wurde eine Zeile nicht oder falsch gelesen (oder Versand/Gutscheine stehen nicht als Position da).</p>
+      )}
+      {!bearbeiten && pruefung.status === 'netto' && (
+        <p className="small muted">Die Positionen sind offenbar Nettopreise – der Gesamtbetrag ({fmtBetrag(r.betrag)}) enthält zusätzlich die MwSt.</p>
       )}
       {!bearbeiten && !pos.length && !busy && <p className="small muted">Noch keine Positionen. „Positionen erkennen“ liest Produkte und Preise je Zeile (z. B. bei Kassenbons). Für ganze Geschäfte unter „Rechnungssteller“ einschalten.</p>}
       {bearbeiten && (

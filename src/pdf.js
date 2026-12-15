@@ -21,7 +21,9 @@ export async function sha256(buffer) {
   return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-async function pdfText(pdf, maxSeiten = 5) {
+export const MAX_SEITEN_TEXT = 40, MAX_SEITEN_OCR = 12
+
+async function pdfText(pdf, maxSeiten = MAX_SEITEN_TEXT) {
   const teile = []
   for (let i = 1; i <= Math.min(pdf.numPages, maxSeiten); i++) {
     const seite = await pdf.getPage(i)
@@ -78,7 +80,7 @@ export async function seiteAufCanvas(seite, skala, canvas = document.createEleme
   return canvas
 }
 
-async function ocrText(pdf, fortschritt, maxSeiten = 3) {
+async function ocrText(pdf, fortschritt, maxSeiten = MAX_SEITEN_OCR) {
   const worker = await holeOcr()
   const teile = []
   try {
@@ -106,7 +108,8 @@ export async function liesPdf(buffer, fortschritt, { ocr = true } = {}) {
       text = await ocrText(pdf, fortschritt)
       quelle = 'Texterkennung'
     }
-    return { text, quelle, seiten: pdf.numPages, ...e }
+    const textSeiten = Math.min(pdf.numPages, quelle === 'PDF-Text' ? MAX_SEITEN_TEXT : MAX_SEITEN_OCR)
+    return { text, quelle, seiten: pdf.numPages, textSeiten, ...e }
   } finally { pdf.destroy() }
 }
 

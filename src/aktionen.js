@@ -1,7 +1,7 @@
 // Rechnungen hinzufügen, Mac-Ablage übernehmen und „Zu prüfen“ erneut prüfen
 import { useCallback, useRef } from 'react'
 import { useData } from './DataContext'
-import { sha256, liesPdf } from './pdf'
+import { sha256, liesPdf, MAX_SEITEN_TEXT, MAX_SEITEN_OCR } from './pdf'
 import { erkenne, ausAblagePfad, findeBetrag, findePositionen, POS_REGELSTAND } from './erkennung'
 import { pdfSpeichern, pdfLaden } from './db'
 import { lsGet } from './lsGet'
@@ -44,7 +44,7 @@ export function useAktionen() {
           const b = g.eBetrag ?? findeBetrag(g.text || '').betrag
           const regel = regelnRef.current.find((x) => x.name.toLowerCase() === ablage.aussteller.toLowerCase())
           const pos = g.ePositionen?.length ? g.ePositionen : regel?.positionen ? findePositionen(g.text || '') : undefined
-          rec = { datum: ablage.datum, aussteller: ablage.aussteller, status: 'sortiert', hinweis: 'aus Mac-Ablage übernommen', quelle: 'Mac-Ablage', seiten: g.seiten,
+          rec = { datum: ablage.datum, aussteller: ablage.aussteller, status: 'sortiert', hinweis: 'aus Mac-Ablage übernommen', quelle: g.quelle === 'Texterkennung' ? 'Texterkennung' : 'Mac-Ablage', seiten: g.seiten, textSeiten: g.textSeiten,
             betrag: b, betragQuelle: b == null ? null : g.eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag: g.eBetrag ?? null,
             ...(pos ? { positionen: pos, positionenQuelle: g.ePositionen?.length ? 'E-Rechnung' : 'Text', positionenStand: POS_REGELSTAND, ePositionen: g.ePositionen || null } : {}) }
         } else {
@@ -58,10 +58,10 @@ export function useAktionen() {
             e.status = e.datum && e.aussteller ? 'sortiert' : 'pruefen'
             e.hinweis = `${ablage.aussteller ? 'Rechnungssteller aus Ordner' : 'Datum aus Dateiname'}; ${e.hinweis}`
           }
-          rec = { ...e, quelle: g.quelle, seiten: g.seiten, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null, ePositionen: g.ePositionen || null }
+          rec = { ...e, quelle: g.quelle, seiten: g.seiten, textSeiten: g.textSeiten, eDatum: g.eDatum, eAussteller: g.eAussteller, eBetrag: g.eBetrag ?? null, ePositionen: g.ePositionen || null }
         }
         await pdfSpeichern(id, buf)
-        const r = { id, dateiname: file.name, groesse: buf.byteLength, hinzugefuegt: Date.now(), manuell: false, ...rec }
+        const r = { id, dateiname: file.name, groesse: buf.byteLength, hinzugefuegt: Date.now(), manuell: false, ...rec, textSeiten: rec.textSeiten }
         setRechnungen((l) => (l.some((x) => x.id === id) ? l : [...l, r]))
         ergebnisse[i] = { ...zeile, status: r.status, info: r.status === 'sortiert' ? `${r.datum} · ${r.aussteller}` : r.hinweis, id }
       } catch (err) {
@@ -117,19 +117,19 @@ export function useAktionen() {
       i++
       const melde = (t) => melden?.(`${i} von ${offen.length}: ${r.aussteller || r.dateiname}${t ? ` – ${t}` : ''}`)
       melde('')
-      let text = texte.get(r.id), eBetrag = r.eBetrag ?? null
+      let text = texte.get(r.id), eBetrag = r.eBetrag ?? null, gelesen = {}
       if (text == null || text.replace(/\s/g, '').length < 40) {
         const buf = await pdfLaden(r.id)
         if (!buf) continue
         try {
           const g = await liesPdf(buf, melde)
-          text = g.text; eBetrag = g.eBetrag ?? eBetrag
+          text = g.text; eBetrag = g.eBetrag ?? eBetrag; gelesen = { textSeiten: g.textSeiten, seiten: g.seiten }
           await merkeText(r.id, text)
         } catch { continue }
       }
       const b = eBetrag ?? findeBetrag(text || '').betrag
       if (b != null) gefunden++
-      aendern(r.id, { betrag: b, betragQuelle: b == null ? null : eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag })
+      aendern(r.id, { betrag: b, betragQuelle: b == null ? null : eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag, ...gelesen })
     }
     return { geprueft: i, gefunden, gesamt: offen.length }
   }, [texte, merkeText, aendern])
@@ -143,9 +143,10 @@ export function useAktionen() {
       const g = await liesPdf(buf, melde)
       text = g.text; e = { ePositionen: g.ePositionen || null }
       await merkeText(r.id, text)
+      aendern(r.id, { textSeiten: g.textSeiten, seiten: g.seiten })
     }
     return { text, ...e }
-  }, [texte, merkeText])
+  }, [texte, merkeText, aendern])
 
   // Einzelpositionen einer Rechnung erkennen (unabhängig vom Schalter beim Rechnungssteller)
   const positionenErkennen = useCallback(async (r, melde) => {
@@ -172,5 +173,29 @@ export function useAktionen() {
     return { geprueft: i, mit }
   }, [positionenErkennen])
 
-  return { hinzufuegen, erneutPruefen, betraegeNachtragen, betraegeErmitteln, positionenErkennen, positionenNachtragen }
+  // Mehrseitige Rechnungen, deren Text früher nur teilweise gelesen wurde (max. 5 Seiten Text bzw. 3 Seiten Texterkennung)
+  const teilweiseGelesen = useCallback((liste) => liste.filter((r) => {
+    if (!r.seiten) return false
+    const gelesen = r.textSeiten ?? 3
+    return gelesen < Math.min(r.seiten, r.quelle === 'Texterkennung' ? MAX_SEITEN_OCR : MAX_SEITEN_TEXT)
+  }), [])
+
+  const vollstaendigLesen = useCallback(async (liste, melden, abbruch) => {
+    let i = 0
+    for (const r of liste) {
+      if (abbruch?.current) break
+      i++
+      const buf = await pdfLaden(r.id)
+      if (!buf) continue
+      try {
+        const g = await liesPdf(buf, (t) => melden?.(`${i} von ${liste.length}: ${r.aussteller || r.dateiname}${t ? ` – ${t}` : ''}`))
+        await merkeText(r.id, g.text)
+        const pos = r.positionenQuelle === 'Text' ? { positionen: findePositionen(g.text), positionenStand: POS_REGELSTAND } : {}
+        aendern(r.id, { textSeiten: g.textSeiten, seiten: g.seiten, ...pos })
+      } catch { /* nächste */ }
+    }
+    return i
+  }, [merkeText, aendern])
+
+  return { hinzufuegen, erneutPruefen, betraegeNachtragen, betraegeErmitteln, positionenErkennen, positionenNachtragen, teilweiseGelesen, vollstaendigLesen }
 }
