@@ -88,7 +88,7 @@ export function useAktionen() {
       const e = erkenne({ text, eDatum: r.eDatum, eAussteller: r.eAussteller, eBetrag: r.eBetrag, ePositionen: r.ePositionen }, regelnRef.current)
       if (e.status === 'sortiert') sortiert++
       const betragNeu = r.betragQuelle === 'manuell' ? {} : { betrag: e.betrag, betragQuelle: e.betragQuelle }
-      const posNeu = e.positionen && r.positionenQuelle !== 'manuell' ? { positionen: e.positionen, positionenQuelle: e.positionenQuelle, positionenStand: POS_REGELSTAND } : {}
+      const posNeu = e.positionen && !['manuell', 'entfernt'].includes(r.positionenQuelle) ? { positionen: e.positionen, positionenQuelle: e.positionenQuelle, positionenStand: POS_REGELSTAND } : {}
       aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis, ...betragNeu, ...posNeu })
     }
     return { geprueft: offen.length, sortiert }

@@ -49,6 +49,7 @@ export default function Positionen({ r }) {
         {!bearbeiten && <div className="btn-row">
           <button className="btn-secondary klein" onClick={erkennen} disabled={!!busy}>{pos.length ? '↻ Neu erkennen' : 'Positionen erkennen'}</button>
           <button className="btn-secondary klein" onClick={() => { setBearbeiten(true); if (!zeilen.length) setZeilen([{ text: '', menge: '', betrag: '' }]) }}>Bearbeiten</button>
+          {pos.length > 0 && <button className="btn-ghost klein danger" onClick={() => { if (confirm('Alle Positionen dieser Rechnung entfernen?')) aendern(r.id, { positionen: [], positionenQuelle: 'entfernt' }) }}>Entfernen</button>}
         </div>}
       </div>
       {busy && <p className="small muted">⏳ {busy}</p>}

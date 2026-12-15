@@ -8,7 +8,15 @@ const UNERLAUBT = /[\\/:*?"<>|]/
 
 // Editor für eine Regel; optional mit dem Text einer Rechnung zum Anklicken
 export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, onGespeichert }) {
-  const { regeln, setRegeln, rechnungen, tagsVon } = useData()
+  const { regeln, setRegeln, rechnungen, tagsVon, setRechnungen } = useData()
+  const mitPositionen = useMemo(() => (regel ? rechnungen.filter((r) => r.aussteller?.toLowerCase() === regel.name.toLowerCase() && r.positionen?.length).length : 0), [rechnungen, regel])
+  const [entfernt, setEntfernt] = useState(null)
+  function positionenEntfernen() {
+    if (!confirm(`Die Einzelpositionen von ${mitPositionen} ${mitPositionen === 1 ? 'Rechnung' : 'Rechnungen'} von „${regel.name}“ entfernen? Die Rechnungen selbst bleiben erhalten.`)) return
+    const n = regel.name.toLowerCase()
+    setRechnungen((l) => l.map((r) => (r.aussteller?.toLowerCase() === n && r.positionen?.length ? { ...r, positionen: [], positionenQuelle: 'entfernt' } : r)))
+    setEntfernt(mitPositionen)
+  }
   const [name, setName] = useState(regel?.name || vorschlagName || '')
   const [begriffe, setBegriffe] = useState(regel?.suchbegriffe || [])
   const [tags, setTags] = useState(regel?.tags || [])
@@ -82,6 +90,13 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
             <input type="checkbox" checked={positionen} onChange={(e) => setPositionen(e.target.checked)} />
             <span><strong>Einzelpositionen erfassen</strong><br /><span className="small muted">Für Kassenbons und Einkäufe (z. B. Supermarkt, Drogerie, Baumarkt): Produkte und Preise je Zeile landen unter „Einkäufe“.</span></span>
           </label>
+          {!positionen && mitPositionen > 0 && (
+            <div className="banner" style={{ marginTop: '.5rem' }}>
+              <span>{mitPositionen} {mitPositionen === 1 ? 'Rechnung' : 'Rechnungen'} von „{regel.name}“ {mitPositionen === 1 ? 'hat' : 'haben'} noch Einzelpositionen.</span>
+              <button className="btn-secondary klein" type="button" onClick={positionenEntfernen}>Vorhandene Positionen entfernen</button>
+            </div>
+          )}
+          {entfernt != null && <p className="small" style={{ color: '#15803d', marginTop: '.4rem' }}>✓ Positionen von {entfernt} {entfernt === 1 ? 'Rechnung' : 'Rechnungen'} entfernt.</p>}
           {fehler && <p className="form-error" style={{ marginTop: '0.5rem' }}>{fehler}</p>}
         </div>
         {text != null && (
