@@ -190,3 +190,11 @@ Gesamt 106.40`
   assert.deepEqual([p[1].menge, p[1].einzel, p[1].betrag, p[1].rabatt], [2, 4.5, 9, 10])
   assert.equal(p[2].betrag, 59.95)
 })
+
+test('Tabellenzeilen werden auch übernommen, wenn Menge × Einzelpreis nicht genau den Betrag ergibt', () => {
+  const p = findePositionen(`**** Obst / Gemüse ****
+123456.7 4000000000009 BANANEN LOSE  KG  1,990  1  3,46  1  3,46 B  1,990
+234567.8 4000000000010 ZITRONEN 500g NETZ  ST  1,290  2  2,40  1  2,40 B  2,580
+Summe 5,86`)
+  assert.deepEqual(p.map((x) => [x.text, x.betrag]), [['BANANEN LOSE', 3.46], ['ZITRONEN 500g NETZ', 2.4]])
+})

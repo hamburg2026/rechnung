@@ -189,9 +189,10 @@ function mwstZeile(zeile) {
   const m = zeile.match(POS_TABELLE_MWST)
   if (!m) return null
   const menge = Number(m[4]), einzel = DEZ(m[5]), rabatt = m[6] ? DEZ(m[6]) : 0, mwst = DEZ(m[7]), netto = DEZ(m[8])
-  if (![0, 5, 7, 16, 19].includes(mwst) || rabatt >= 100) return null
-  const brutto = Math.round(menge * einzel * (1 - rabatt / 100) * 100) / 100
-  if (Math.abs(brutto / (1 + mwst / 100) - netto) > 0.02 * Math.max(1, menge)) return null
+  if (mwst > 25 || rabatt >= 100) return null
+  // bezahlter Preis = Menge × Preis − Rabatt; passt er nicht zur Netto-Spalte, gilt Netto + MwSt.
+  let brutto = Math.round(menge * einzel * (1 - rabatt / 100) * 100) / 100
+  if (Math.abs(brutto / (1 + mwst / 100) - netto) > 0.02 * Math.max(1, menge)) brutto = Math.round(netto * (1 + mwst / 100) * 100) / 100
   // doppelte Größenangabe am Ende entfernen („… 2025-26 M M“ → „… 2025-26 M“)
   const name = m[3].trim().replace(/\s+(\S{1,4})\s+\1$/, ' $1')
   return { text: name, betrag: brutto, menge, einzel: Math.round(einzel * (1 - rabatt / 100) * 100) / 100, ...(rabatt ? { rabatt } : {}) }
@@ -210,11 +211,11 @@ export function findePositionen(text) {
     if (tm) { tabelle.push({ ...tm, ...(gruppe ? { gruppe } : {}) }); continue }
     const t = zeile.match(POS_TABELLE)
     if (t) {
+      // Zeile immer übernehmen; maßgeblich ist der Zeilenbetrag auf der Rechnung
+      // (Menge × Einzelpreis muss nicht aufgehen, z. B. bei Gewichtsware, Gebinden, Rabatten)
       const einzel = zahl(t[3]), menge = zahl(t[4]) * Number(t[6]), betrag = Math.round(zahl(t[7]) * 100) / 100
-      if (Math.abs(Math.abs(zahl(t[5])) - zahl(t[4]) * einzel) < 0.02 * Math.max(1, zahl(t[4]))) {
-        tabelle.push({ text: t[1].trim(), betrag, menge, einzel: Math.round(einzel * 1000) / 1000, ...(gruppe ? { gruppe } : {}) })
-        continue
-      }
+      tabelle.push({ text: t[1].trim(), betrag, menge, einzel: Math.round(einzel * 1000) / 1000, ...(gruppe ? { gruppe } : {}) })
+      continue
     }
     if (gestoppt) continue
     if (POS_STOPP.test(zeile)) { if (positionen.length) gestoppt = true; continue }
@@ -241,7 +242,7 @@ export function findePositionen(text) {
 }
 
 // Stand der Positionsregeln – steigt, wenn sich die Regeln ändern (vorhandene Rechnungen werden dann neu gelesen)
-export const POS_REGELSTAND = 3
+export const POS_REGELSTAND = 4
 
 // Passt die Summe der Positionen zum Gesamtbetrag? 'ok' | 'netto' (Positionen ohne MwSt.) | 'abweichung'
 export function positionsPruefung(pos, betrag) {
