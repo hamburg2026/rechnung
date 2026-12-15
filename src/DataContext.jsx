@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo } 
 import { lsGet } from './lsGet'
 import { stampChanges } from './sync'
 import { alleTexte, textSpeichern, loeschen } from './db'
-import { suchbegriffeVorschlagen, autoRegelId, findeAussteller } from './erkennung'
+import { suchbegriffeVorschlagen, autoRegelId, findeAussteller, findePositionen, POS_REGELSTAND } from './erkennung'
 
 const Ctx = createContext(null)
 
@@ -112,6 +112,16 @@ export function DataProvider({ children }) {
     for (const t of r.tags || []) if (!out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t)
     return out
   }, [tagsDesAusstellers])
+
+  // Positionen, die mit älteren Regeln aus dem Text gelesen wurden, mit den aktuellen Regeln neu auswerten
+  // (nur aus dem gespeicherten Text, keine Texterkennung; von Hand bearbeitete bleiben unverändert)
+  useEffect(() => {
+    if (!texteGeladen) return
+    const veraltet = rechnungen.filter((r) => r.positionenQuelle === 'Text' && (r.positionenStand || 1) < POS_REGELSTAND && texte.get(r.id))
+    if (!veraltet.length) return
+    const neu = new Map(veraltet.map((r) => [r.id, findePositionen(texte.get(r.id))]))
+    setRechnungen((l) => l.map((r) => (neu.has(r.id) ? { ...r, positionen: neu.get(r.id), positionenStand: POS_REGELSTAND } : r)))
+  }, [rechnungen, texte, texteGeladen, setRechnungen])
 
   const zuPruefen = useMemo(() => rechnungen.filter((r) => r.status === 'pruefen').length, [rechnungen])
 

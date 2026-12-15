@@ -22,6 +22,7 @@ export default function Einkaeufe({ onNavigate }) {
   const { rechnungen, regeln } = useData()
   const [jahr, setJahr] = useState('')
   const [laden, setLaden] = useState('')
+  const [gruppe, setGruppe] = useState('')
   const [suche, setSuche] = useState('')
   const [sort, setSort] = useState(() => merk('einkaufSort') || 'summe')
   const [auf, setAuf] = useState(null)
@@ -32,12 +33,13 @@ export default function Einkaeufe({ onNavigate }) {
     .filter((r) => r.positionen?.length && r.datum)
     .flatMap((r) => r.positionen.map((p, i) => ({ ...p, key: produktSchluessel(p.text), datum: r.datum, aussteller: r.aussteller || '–', rid: r.id, nr: i }))), [rechnungen])
   const jahre = useMemo(() => [...new Set(alle.map((p) => p.datum.slice(0, 4)))].sort().reverse(), [alle])
+  const gruppen = useMemo(() => [...new Set(alle.map((p) => p.gruppe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [alle])
   const laeden = useMemo(() => [...new Set(alle.map((p) => p.aussteller))].sort((a, b) => a.localeCompare(b, 'de')), [alle])
 
   const auswahl = useMemo(() => {
     const q = suche.trim().toLowerCase()
-    return alle.filter((p) => (!jahr || p.datum.startsWith(jahr)) && (!laden || p.aussteller === laden) && (!q || p.text.toLowerCase().includes(q)))
-  }, [alle, jahr, laden, suche])
+    return alle.filter((p) => (!jahr || p.datum.startsWith(jahr)) && (!laden || p.aussteller === laden) && (!gruppe || p.gruppe === gruppe) && (!q || p.text.toLowerCase().includes(q)))
+  }, [alle, jahr, laden, gruppe, suche])
 
   const produkte = useMemo(() => {
     const m = new Map()
@@ -68,6 +70,7 @@ export default function Einkaeufe({ onNavigate }) {
     bons: new Set(auswahl.map((p) => p.rid)).size, positionen: auswahl.length,
     summe: auswahl.reduce((s, p) => s + p.betrag, 0),
     jeLaden: [...auswahl.reduce((m, p) => m.set(p.aussteller, (m.get(p.aussteller) || 0) + p.betrag), new Map()).entries()].sort((a, b) => b[1] - a[1]),
+    jeGruppe: [...auswahl.filter((p) => p.gruppe).reduce((m, p) => m.set(p.gruppe, (m.get(p.gruppe) || 0) + p.betrag), new Map()).entries()].sort((a, b) => b[1] - a[1]),
   }), [auswahl])
 
   if (!alle.length) return (
@@ -88,6 +91,7 @@ export default function Einkaeufe({ onNavigate }) {
         <div className="filterzeile">
           <Field label="Zeitraum"><select value={jahr} onChange={(e) => setJahr(e.target.value)}><option value="">Alle Jahre</option>{jahre.map((j) => <option key={j}>{j}</option>)}</select></Field>
           <Field label="Geschäft"><select value={laden} onChange={(e) => setLaden(e.target.value)}><option value="">Alle</option>{laeden.map((l) => <option key={l}>{l}</option>)}</select></Field>
+          {gruppen.length > 0 && <Field label="Warengruppe"><select value={gruppe} onChange={(e) => setGruppe(e.target.value)}><option value="">Alle</option>{gruppen.map((g) => <option key={g}>{g}</option>)}</select></Field>}
           <Field label="Produkt suchen"><input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="z. B. Milch" /></Field>
           <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csv([...auswahl].sort((a, b) => a.datum.localeCompare(b.datum)))}>⬇︎ Als CSV</button>
         </div>
@@ -98,6 +102,11 @@ export default function Einkaeufe({ onNavigate }) {
           <Stat label="Ø je Einkauf" value={fmtBetrag(k.bons ? k.summe / k.bons : 0)} />
         </div>
         {k.jeLaden.length > 1 && <p className="small muted">{k.jeLaden.map(([l, s]) => `${l}: ${fmtBetrag(s)}`).join(' · ')}</p>}
+        {k.jeGruppe.length > 0 && !gruppe && (
+          <div className="chip-row" style={{ marginTop: '.5rem' }}>
+            {k.jeGruppe.map(([g, s]) => <button key={g} className="filter-chip" onClick={() => setGruppe(g)}>{g} <b>{fmtBetrag(s)}</b></button>)}
+          </div>
+        )}
       </div>
 
       <div className="module">
@@ -116,7 +125,7 @@ export default function Einkaeufe({ onNavigate }) {
               {produkte.map((p) => (
                 <Fragment key={p.key}>
                   <tr className="produkt-zeile" onClick={() => setAuf(auf === p.key ? null : p.key)}>
-                    <td><span className={`pfeil${auf === p.key ? ' auf' : ''}`}>▶</span> {p.name}<div className="small muted">{p.laeden.join(', ')}</div></td>
+                    <td><span className={`pfeil${auf === p.key ? ' auf' : ''}`}>▶</span> {p.name}<div className="small muted">{p.laeden.join(', ')}{p.kaeufe[0].gruppe ? ` · ${p.kaeufe[0].gruppe}` : ''}</div></td>
                     <td className="zahl">{p.kaeufe.length}{p.menge !== p.kaeufe.length ? <div className="small muted">{String(Math.round(p.menge * 1000) / 1000).replace('.', ',')} Einh.</div> : null}</td>
                     <td className="zahl"><strong>{fmtBetrag(p.summe)}</strong></td>
                     <td className="zahl opt">{fmtBetrag(p.schnitt)}</td>

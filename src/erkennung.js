@@ -176,13 +176,30 @@ const POS_ZEILE = /^(.*?\p{L}.*?)\s+(-?\d{1,4}[.,]\d{2})(?:\s*(?:€|EUR))?(?:\s
 const POS_MENGE = /^(\d+(?:[.,]\d+)?)\s*(?:stk\.?|st\.?|kg|g)?\s*[xX×*]\s*(\d+[.,]\d{2})(?:\s*(?:€|EUR))?(?:\s*\/\s*kg)?(?:\s+(-?\d+[.,]\d{2}))?/i
 const zahl = (t) => Number(String(t).replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))
 
+// Tabellenzeile (z. B. Metro, Großhandel):
+// [+] Art.-Nr. [EAN] Bezeichnung Einheit Einzelpreis Menge Betrag Anzahl Gesamt [MwSt] [Grundpreis]
+const POS_TABELLE = /^\+?\s*(?:\d{3,8}(?:\.\d)?\s+)?(?:\d{8,14}\s+)?(.*?\p{L}.*?)\s+([A-ZÄÖÜ]{1,3})\s+(\d+,\d{2,3})\s+(\d+(?:,\d+)?)\s+(-?\d+,\d{2})\s+(\d+)\s+(-?\d+,\d{2})(?:\s*[A-D])?(?:\s+\d+,\d{2,3})?\s*$/u
+const POS_GRUPPE = /^\*{2,}\s*(.+?)\s*\*{2,}$/
+
 export function findePositionen(text) {
-  const positionen = []
-  let offeneMenge = null
+  const positionen = [], tabelle = []
+  let offeneMenge = null, gestoppt = false, gruppe = null
   for (const roh of String(text || '').split('\n')) {
     const zeile = roh.replace(/\s+/g, ' ').trim()
     if (!zeile) continue
-    if (POS_STOPP.test(zeile)) { if (positionen.length) break; continue }
+    const g = zeile.match(POS_GRUPPE)
+    if (g) { gruppe = g[1]; continue }
+    // Tabellenzeilen sind eindeutig aufgebaut und gelten überall auf der Rechnung
+    const t = zeile.match(POS_TABELLE)
+    if (t) {
+      const einzel = zahl(t[3]), menge = zahl(t[4]) * Number(t[6]), betrag = Math.round(zahl(t[7]) * 100) / 100
+      if (Math.abs(Math.abs(zahl(t[5])) - zahl(t[4]) * einzel) < 0.02 * Math.max(1, zahl(t[4]))) {
+        tabelle.push({ text: t[1].trim(), betrag, menge, einzel: Math.round(einzel * 1000) / 1000, ...(gruppe ? { gruppe } : {}) })
+        continue
+      }
+    }
+    if (gestoppt) continue
+    if (POS_STOPP.test(zeile)) { if (positionen.length) gestoppt = true; continue }
     const mm = zeile.match(POS_MENGE)
     if (mm) {
       const menge = zahl(mm[1]), einzel = zahl(mm[2])
@@ -196,13 +213,17 @@ export function findePositionen(text) {
     if (!m) continue
     const name = m[1].replace(/^\d{4,}\s+/, '').replace(/\s+[A-D]$/, '').trim()
     if (name.length < 2) continue
-    const p = { text: name, betrag: Math.round(zahl(m[2]) * 100) / 100 }
+    const p = { text: name, betrag: Math.round(zahl(m[2]) * 100) / 100, ...(gruppe ? { gruppe } : {}) }
     if (offeneMenge && Math.abs(p.betrag - offeneMenge.menge * offeneMenge.einzel) < 0.02) { p.menge = offeneMenge.menge; p.einzel = offeneMenge.einzel }
     offeneMenge = null
     positionen.push(p)
   }
-  return positionen
+  // Gibt es Tabellenzeilen, sind die übrigen Treffer Summen- oder Hinweiszeilen
+  return tabelle.length ? tabelle : positionen
 }
+
+// Stand der Positionsregeln – steigt, wenn sich die Regeln ändern (vorhandene Rechnungen werden dann neu gelesen)
+export const POS_REGELSTAND = 2
 
 export const positionsSumme = (pos) => Math.round((pos || []).reduce((s, p) => s + (Number(p.betrag) || 0), 0) * 100) / 100
 export const produktSchluessel = (t) => norm(t).replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim()
@@ -221,7 +242,7 @@ export function erkenne({ text = '', eDatum = null, eAussteller = null, eBetrag 
   return {
     datum, aussteller, status: datum && aussteller ? 'sortiert' : 'pruefen', hinweis: hinweise.join('; '),
     betrag, betragQuelle: betrag == null ? null : eBetrag != null ? 'E-Rechnung' : 'Text',
-    ...(positionen ? { positionen, positionenQuelle: ePositionen?.length ? 'E-Rechnung' : 'Text' } : {}),
+    ...(positionen ? { positionen, positionenQuelle: ePositionen?.length ? 'E-Rechnung' : 'Text', positionenStand: POS_REGELSTAND } : {}),
   }
 }
 

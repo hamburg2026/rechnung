@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { positionsSumme } from '../erkennung'
@@ -14,7 +14,7 @@ export default function Positionen({ r }) {
   const [zeilen, setZeilen] = useState([])
   const [busy, setBusy] = useState(null)
   const [fehler, setFehler] = useState(null)
-  useEffect(() => { if (!bearbeiten) setZeilen((r.positionen || []).map((p) => ({ text: p.text, menge: mengeText(p.menge), betrag: betragText(p.betrag) }))) }, [r.positionen, bearbeiten])
+  useEffect(() => { if (!bearbeiten) setZeilen((r.positionen || []).map((p) => ({ text: p.text, menge: mengeText(p.menge), betrag: betragText(p.betrag), gruppe: p.gruppe }))) }, [r.positionen, bearbeiten])
 
   const pos = r.positionen || []
   const summe = positionsSumme(pos)
@@ -35,7 +35,7 @@ export default function Positionen({ r }) {
       const b = parseBetrag(z.betrag.replace(/^-/, '')), neg = z.betrag.trim().startsWith('-')
       if (b == null || Number.isNaN(b)) return setFehler(`Ungültiger Preis bei „${z.text || '…'}“.`)
       const m = z.menge.trim() ? Number(z.menge.replace(',', '.')) : undefined
-      neu.push({ text: z.text.trim() || 'Position', betrag: neg ? -b : b, ...(m && Number.isFinite(m) ? { menge: m, einzel: Math.round((Math.abs(b) / m) * 100) / 100 } : {}) })
+      neu.push({ text: z.text.trim() || 'Position', betrag: neg ? -b : b, ...(z.gruppe ? { gruppe: z.gruppe } : {}), ...(m && Number.isFinite(m) ? { menge: m, einzel: Math.round((Math.abs(b) / m) * 100) / 100 } : {}) })
     }
     aendern(r.id, { positionen: neu, positionenQuelle: 'manuell' })
     setFehler(null); setBearbeiten(false)
@@ -55,7 +55,10 @@ export default function Positionen({ r }) {
       {!bearbeiten && pos.length > 0 && (
         <table className="mini-table positionen-tabelle"><tbody>
           {pos.map((p, i) => (
-            <tr key={i}><td>{p.text}{p.menge != null && <div className="small muted">{mengeText(p.menge)} × {fmtBetrag(p.einzel)}</div>}</td><td className="zahl">{fmtBetrag(p.betrag)}</td></tr>
+            <Fragment key={i}>
+              {p.gruppe && p.gruppe !== pos[i - 1]?.gruppe && <tr className="pos-gruppe"><td colSpan={2}>{p.gruppe}</td></tr>}
+              <tr><td>{p.text}{p.menge != null && <div className="small muted">{mengeText(p.menge)} × {fmtBetrag(p.einzel)}</div>}</td><td className="zahl">{fmtBetrag(p.betrag)}</td></tr>
+            </Fragment>
           ))}
           <tr className="summe"><td>Summe Positionen</td><td className="zahl">{fmtBetrag(summe)}</td></tr>
         </tbody></table>

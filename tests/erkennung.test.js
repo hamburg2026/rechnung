@@ -150,3 +150,26 @@ test('Positionen nur bei eingeschaltetem Rechnungssteller oder aus E-Rechnung', 
   const e = erkenne2({ text: 'x', eDatum: '2026-01-01', eAussteller: 'Telekom', ePositionen: [{ text: 'A', betrag: 1 }] }, regeln)
   assert.equal(e.positionenQuelle, 'E-Rechnung')
 })
+
+test('Großhandels-Tabelle (Metro-Aufbau): Spalten, Leergut, Warengruppen; Summenzeilen ignoriert', () => {
+  const t = `METRO Deutschland GmbH
+Rechnung
+**** Molkerei ****
+111111.1 4000000000001 200g FRISCHKAESE NATUR  ST  1,490  2  2,98  1  2,98 B  7,450
+222222.2 4000000000002 1kg KARTOFFELSALAT  EI  4,990  1  4,99  1  4,99 B  4,990
+**** Getränke ****
+333333.3 4000000000003 0,75 MW MINERALWASSER  FL  0,590  12  7,08  1  7,08 A  0,787
++ 444444.4  MW LEERGUT KASTEN  ST  3,420  1  3,42  1  3,42 A  3,420
+**** Wein / Sekt ****
+555555.5 8000000000005 0,75L ROTWEIN TROCKEN  KT  6,990  6  41,94  1  41,94 A  9,320
+Warenwert netto 60,41
+MwSt 19 % 11,48
+Summe 71,89
+Zu zahlender Betrag 71,89`
+  const p = findePositionen(t)
+  assert.deepEqual(p.map((x) => x.text), ['200g FRISCHKAESE NATUR', '1kg KARTOFFELSALAT', '0,75 MW MINERALWASSER', 'MW LEERGUT KASTEN', '0,75L ROTWEIN TROCKEN'])
+  assert.deepEqual([p[0].menge, p[0].einzel, p[0].betrag, p[0].gruppe], [2, 1.49, 2.98, 'Molkerei'])
+  assert.deepEqual([p[2].menge, p[2].betrag, p[2].gruppe], [12, 7.08, 'Getränke'])
+  assert.deepEqual([p[4].menge, p[4].einzel, p[4].betrag, p[4].gruppe], [6, 6.99, 41.94, 'Wein / Sekt'])
+  assert.equal(positionsSumme(p), 60.41)
+})

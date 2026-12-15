@@ -2,7 +2,7 @@
 import { useCallback, useRef } from 'react'
 import { useData } from './DataContext'
 import { sha256, liesPdf } from './pdf'
-import { erkenne, ausAblagePfad, findeBetrag, findePositionen } from './erkennung'
+import { erkenne, ausAblagePfad, findeBetrag, findePositionen, POS_REGELSTAND } from './erkennung'
 import { pdfSpeichern, pdfLaden } from './db'
 import { lsGet } from './lsGet'
 
@@ -46,7 +46,7 @@ export function useAktionen() {
           const pos = g.ePositionen?.length ? g.ePositionen : regel?.positionen ? findePositionen(g.text || '') : undefined
           rec = { datum: ablage.datum, aussteller: ablage.aussteller, status: 'sortiert', hinweis: 'aus Mac-Ablage übernommen', quelle: 'Mac-Ablage', seiten: g.seiten,
             betrag: b, betragQuelle: b == null ? null : g.eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag: g.eBetrag ?? null,
-            ...(pos ? { positionen: pos, positionenQuelle: g.ePositionen?.length ? 'E-Rechnung' : 'Text', ePositionen: g.ePositionen || null } : {}) }
+            ...(pos ? { positionen: pos, positionenQuelle: g.ePositionen?.length ? 'E-Rechnung' : 'Text', positionenStand: POS_REGELSTAND, ePositionen: g.ePositionen || null } : {}) }
         } else {
           const g = await liesPdf(buf, melde)
           await merkeText(id, g.text)
@@ -88,7 +88,7 @@ export function useAktionen() {
       const e = erkenne({ text, eDatum: r.eDatum, eAussteller: r.eAussteller, eBetrag: r.eBetrag, ePositionen: r.ePositionen }, regelnRef.current)
       if (e.status === 'sortiert') sortiert++
       const betragNeu = r.betragQuelle === 'manuell' ? {} : { betrag: e.betrag, betragQuelle: e.betragQuelle }
-      const posNeu = e.positionen && r.positionenQuelle !== 'manuell' ? { positionen: e.positionen, positionenQuelle: e.positionenQuelle } : {}
+      const posNeu = e.positionen && r.positionenQuelle !== 'manuell' ? { positionen: e.positionen, positionenQuelle: e.positionenQuelle, positionenStand: POS_REGELSTAND } : {}
       aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis, ...betragNeu, ...posNeu })
     }
     return { geprueft: offen.length, sortiert }
@@ -152,7 +152,7 @@ export function useAktionen() {
     const t = await textVon(r, melde)
     if (!t) return null
     const pos = t.ePositionen?.length ? t.ePositionen : findePositionen(t.text)
-    aendern(r.id, { positionen: pos, positionenQuelle: t.ePositionen?.length ? 'E-Rechnung' : 'Text', ePositionen: t.ePositionen || null })
+    aendern(r.id, { positionen: pos, positionenQuelle: t.ePositionen?.length ? 'E-Rechnung' : 'Text', positionenStand: POS_REGELSTAND, ePositionen: t.ePositionen || null })
     return pos
   }, [textVon, aendern])
 

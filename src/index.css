@@ -651,6 +651,7 @@ button.klein { padding: .3rem .65rem; font-size: .8rem; }
 .pos-edit-kopf, .pos-edit-zeile { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 5.5rem 2rem; gap: .3rem; align-items: center; }
 .pos-edit-kopf { font-size: .72rem; color: var(--color-text-muted); }
 .pos-edit-zeile input { padding: .35rem .45rem; font-size: .85rem; min-width: 0; }
+.positionen-tabelle tr.pos-gruppe td { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text-muted); padding-top: .7rem; }
 .produkt-zeile { cursor: pointer; }
 .produkt-zeile:hover td { background: var(--color-bg); }
 .verlauf td { background: var(--color-bg); font-size: .82rem; }
