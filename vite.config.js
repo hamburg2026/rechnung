@@ -33,9 +33,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,webmanifest}'],
-        globIgnores: ['ocr/**', 'pdfjs/**'],
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // Texterkennung (ocr/) und PDF-Schriften (pdfjs/) gleich mitspeichern, damit alles
+        // auch offline funktioniert – ohne vorher einmal online einen Scan gelesen zu haben
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,webmanifest}', 'ocr/*.gz', 'pdfjs/standard_fonts/*'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // Texterkennung und PDF-Schriften beim ersten Gebrauch zwischenspeichern (danach offline)

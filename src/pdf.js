@@ -61,6 +61,8 @@ async function holeOcr() {
       corePath: url('ocr/'),
       langPath: url('ocr'),
       gzip: true,
+      // Worker direkt von der eigenen Adresse laden (nicht als Blob), damit der Offline-Speicher greift
+      workerBlobURL: false,
       logger: () => {},
     })
   }

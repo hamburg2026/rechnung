@@ -24,6 +24,7 @@ Web-App für Rechnungen: PDFs laden, Rechnungsdatum und Rechnungssteller automat
 - Alle Rechnungen liegen nur auf dem jeweiligen Gerät im Browser (PDFs in IndexedDB, Angaben in localStorage). Im Repository ist kein persönlicher Datensatz.
 - Erkennung und Texterkennung laufen vollständig im Browser. Die Bibliotheken dafür (pdf.js, Tesseract mit deutschen Sprachdaten) werden von der eigenen Adresse geladen, nicht von fremden Servern. Die App schickt keine Daten irgendwohin.
 - Zwischen Geräten gelangen Daten nur über die verschlüsselte Datei, die du selbst in iCloud Drive ablegst.
+- Die App funktioniert nach dem ersten Öffnen auch offline – einschließlich Texterkennung für Scans (die nötigen Dateien, ca. 12 MB, werden dabei einmalig gespeichert).
 - Die App ist mit einem PIN gesperrt und lässt sich als App installieren (Safari: Teilen → Zum Home-Bildschirm). Das ist auch wichtig, weil Safari Website-Daten sonst nach 7 Tagen ohne Nutzung löschen darf.
 
 Größe der Abgleichsdatei: etwa 1,33 × Summe der PDFs (100 Scans à 250 KB ≈ 33 MB).
