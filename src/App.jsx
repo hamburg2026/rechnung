@@ -8,6 +8,7 @@ import Rechnungssteller from './components/Rechnungssteller'
 import Export from './components/Export'
 import Auswertung from './components/Auswertung'
 import Einkaeufe from './components/Einkaeufe'
+import Steuer from './components/Steuer'
 import DataBackup from './components/DataBackup'
 import Sync from './components/Sync'
 
@@ -66,6 +67,7 @@ const NAV_GROUPS = [
       { id: 'rechnungen',  label: 'Rechnungen',  icon: '🧾', component: Rechnungen },
       { id: 'pruefen',     label: 'Zu prüfen',   icon: '⚠️', component: Pruefen, zaehler: true },
       { id: 'auswertung',  label: 'Auswertung',  icon: '📈', component: Auswertung },
+      { id: 'steuer',      label: 'Steuer',      icon: '🗂️', component: Steuer },
       { id: 'einkaeufe',   label: 'Einkäufe',    icon: '🛒', component: Einkaeufe },
       { id: 'hinzufuegen', label: 'Hinzufügen',  icon: '➕', component: Hinzufuegen },
     ],

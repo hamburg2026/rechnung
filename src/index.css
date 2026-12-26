@@ -781,3 +781,37 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 .saeule { min-width: 26px; }
 .saeulen.lang .saeule { min-width: 42px; }
 .saeule small { white-space: nowrap; }
+
+/* Steuerseite: nüchtern wie ein Büroformular, unabhängig vom Farbthema */
+.print-view { display: none; }
+.steuer { color: #1a1a1a; }
+.steuer-leiste, .steuer-blatt { background: #fff; border: 1px solid #b8bcc2; border-radius: 2px; padding: .9rem 1rem; margin-bottom: .75rem; }
+.steuer-leiste { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; font-size: .85rem; }
+.steuer-leiste > label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; }
+.steuer-leiste select { width: auto; border-radius: 2px; }
+.steuer-leiste fieldset { border: 1px solid #b8bcc2; border-radius: 2px; padding: .3rem .6rem .45rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; flex: 1 1 240px; }
+.steuer-leiste legend { font-weight: 600; padding: 0 .3rem; }
+.steuer-leiste fieldset label { display: flex; align-items: center; gap: .3rem; }
+.steuer-leiste fieldset input { width: auto; }
+.steuer-knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; }
+.steuer-knoepfe button { background: #e9ebee; color: #1a1a1a; border: 1px solid #8d939c; border-radius: 2px; font-size: .82rem; padding: .4rem .7rem; }
+.steuer-hinweis { font-size: .85rem; border: 1px solid #c9a227; background: #fff8e1; padding: .5rem .75rem; margin-bottom: .75rem; }
+.steuer-blatt header { border-bottom: 2px solid #1a1a1a; padding-bottom: .4rem; margin-bottom: .75rem; }
+.steuer-blatt h2 { font-size: 1.05rem; color: #1a1a1a; margin: 0; }
+.steuer-blatt h3 { font-size: .9rem; color: #1a1a1a; margin: 1rem 0 .3rem; }
+.steuer-blatt header p, .steuer-blatt .fussnote { font-size: .75rem; color: #555; margin-top: .25rem; }
+.steuer-blatt table { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.steuer-blatt th, .steuer-blatt td { border: 1px solid #b8bcc2; padding: .25rem .45rem; text-align: left; vertical-align: top; text-transform: none; letter-spacing: 0; }
+.steuer-blatt th { background: #e9ebee; color: #1a1a1a; font-weight: 600; font-size: .75rem; }
+.steuer-blatt .zahl { text-align: right; white-space: nowrap; }
+.steuer-blatt tfoot td { font-weight: 700; background: #f4f5f6; }
+.steuer-blatt td.opt { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .steuer-blatt .opt { display: none; } .steuer-blatt th, .steuer-blatt td { padding: .2rem .3rem; } .steuer-blatt table { font-size: .74rem; } }
+@media print {
+  .print-view .steuer-blatt { border: 0; padding: 0; margin: 0; color: #000; }
+  .print-view .steuer-blatt .opt { display: table-cell; }
+  .print-view h3 { break-after: avoid; }
+  .print-view tr { break-inside: avoid; }
+  .print-view tfoot { display: table-row-group; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+}
