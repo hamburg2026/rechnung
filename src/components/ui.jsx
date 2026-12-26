@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 export function Field({ label, hint, children, wide }) {
   return (
     <label className={`field${wide ? ' field-wide' : ''}`}>
@@ -53,3 +55,58 @@ export function parseBetrag(s) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN
 }
 export const betragText = (b) => (b == null ? '' : b.toFixed(2).replace('.', ','))
+
+// Listen zeigen zunächst nur die ersten fünf Einträge: const [sichtbar, mehr] = useTop5(liste)
+export function useTop5(liste, n = 5) {
+  const [alle, setAlle] = useState(false)
+  const knopf = liste.length > n
+    ? <button type="button" className="link mehr" onClick={() => setAlle(!alle)} aria-expanded={alle}>{alle ? `▲ Nur Top ${n}` : `▼ Mehr anzeigen (${liste.length - n})`}</button>
+    : null
+  return [alle ? liste : liste.slice(0, n), knopf]
+}
+
+// Hashtag-Filter: mehrere wählbar, es zählt jede Rechnung mit mindestens einem davon
+export const hatTag = (tags, wahl) => !wahl.length || tags.some((t) => wahl.some((w) => w.toLowerCase() === t.toLowerCase()))
+
+export function TagFilter({ tags, wahl, onChange }) {
+  if (!tags.length) return null
+  const an = (name) => wahl.some((w) => w.toLowerCase() === name.toLowerCase())
+  return (
+    <div className="filter-chips" role="group" aria-label="Nach Hashtags filtern">
+      <button type="button" className={`filter-chip${wahl.length ? '' : ' an'}`} onClick={() => onChange([])}>Alle</button>
+      {tags.map((t) => (
+        <button type="button" key={t.name} aria-pressed={an(t.name)} className={`filter-chip${an(t.name) ? ' an' : ''}`}
+          onClick={() => onChange(an(t.name) ? wahl.filter((w) => w.toLowerCase() !== t.name.toLowerCase()) : [...wahl, t.name])}>#{t.name}</button>
+      ))}
+    </div>
+  )
+}
+
+// Summen je Hashtag, größte zuerst
+export function summenJeTag(rechnungen, tagsVon) {
+  const m = new Map()
+  for (const r of rechnungen) for (const t of tagsVon(r)) {
+    const e = m.get(t.toLowerCase()) || { name: t, n: 0, summe: 0 }
+    e.n++; e.summe += r.betrag || 0
+    m.set(t.toLowerCase(), e)
+  }
+  return [...m.values()].sort((x, y) => y.summe - x.summe || y.n - x.n || x.name.localeCompare(y.name, 'de'))
+}
+
+export function TagTabelle({ zeilen, onWahl }) {
+  const [sichtbar, mehr] = useTop5(zeilen)
+  return (
+    <>
+      <table className="auswertung-tabelle">
+        <thead><tr><th>Hashtag</th><th className="zahl">Anzahl</th><th className="zahl">Summe</th></tr></thead>
+        <tbody>{sichtbar.map((t) => (
+          <tr key={t.name} className="klickbar" onClick={() => onWahl(t.name)}>
+            <td>#{t.name}</td><td className="zahl">{t.n}</td><td className="zahl"><strong>{fmtBetrag(t.summe)}</strong></td>
+          </tr>
+        ))}</tbody>
+      </table>
+      {mehr}
+      <p className="small muted">Eine Rechnung mit mehreren Hashtags zählt bei jedem mit.</p>
+    </>
+  )
+}

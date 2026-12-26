@@ -757,3 +757,21 @@ button.klein { padding: .3rem .65rem; font-size: .8rem; }
   .fortschritt li { grid-template-columns: 1.4rem minmax(0, 1fr); }
   .fs-info { grid-column: 2; }
 }
+
+/* Kompakte Dashboards (Übersicht, Auswertung, Einkäufe) */
+.kompakt .module { padding: .9rem 1rem; margin-bottom: .75rem; }
+.kompakt .module h2 { font-size: 1rem; margin-bottom: .5rem; }
+.kompakt .dashboard-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem; margin-bottom: .75rem; }
+.kompakt .stat-card { padding: .6rem .75rem; border-radius: 10px; }
+.kompakt .stat-label { font-size: .68rem; margin-bottom: .2rem; }
+.kompakt .stat-value { font-size: 1.1rem; }
+.kompakt .stat-sub { font-size: .7rem; margin-top: .15rem; }
+.kompakt .dash-grid { gap: 0 .75rem; }
+.kompakt .saeulen { height: 105px; gap: .35rem; }
+.kompakt .balken-zeile { padding: .15rem .25rem; font-size: .85rem; }
+.kompakt .balken-zeile .ava { width: 26px; height: 26px; font-size: .75rem; }
+.kompakt .zeile { padding: .35rem .6rem; margin-bottom: .25rem; }
+.kompakt table { font-size: .83rem; }
+.kompakt th, .kompakt td { padding: .35rem .5rem; }
+.kompakt th { font-size: .7rem; }
+button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; }

@@ -2,7 +2,8 @@ import { Fragment, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
 import { produktSchluessel, positionsPruefung } from '../erkennung'
 import { useAktionen } from '../aktionen'
-import { Stat, Empty, Field, fmtBetrag, fmtDatum } from './ui'
+import { Stat, Empty, Field, fmtBetrag, fmtDatum, useTop5, hatTag, TagFilter, TagTabelle } from './ui'
+import { alleTags } from './Tags'
 import Detail from './Detail'
 
 const merk = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch { return null } }
@@ -20,7 +21,8 @@ function csv(zeilen) {
 }
 
 export default function Einkaeufe({ onNavigate }) {
-  const { rechnungen, regeln } = useData()
+  const { rechnungen, regeln, tagsVon } = useData()
+  const [wahl, setWahl] = useState([])
   const { teilweiseGelesen, vollstaendigLesen } = useAktionen()
   const [lesen, setLesen] = useState(null)
   const abbruch = useRef(false)
@@ -46,15 +48,16 @@ export default function Einkaeufe({ onNavigate }) {
   // alle Positionen als flache Liste
   const alle = useMemo(() => rechnungen
     .filter((r) => r.positionen?.length)
-    .flatMap((r) => r.positionen.map((p, i) => ({ ...p, key: produktSchluessel(p.text), datum: r.datum || '', aussteller: r.aussteller || '–', rid: r.id, nr: i }))), [rechnungen])
+    .flatMap((r) => r.positionen.map((p, i) => ({ ...p, key: produktSchluessel(p.text), datum: r.datum || '', aussteller: r.aussteller || '–', rid: r.id, nr: i, tags: tagsVon(r) }))), [rechnungen, tagsVon])
+  const tags = useMemo(() => alleTags(mitPos, tagsVon), [mitPos, tagsVon])
   const jahre = useMemo(() => [...new Set(alle.map((p) => p.datum.slice(0, 4)).filter(Boolean))].sort().reverse(), [alle])
   const gruppen = useMemo(() => [...new Set(alle.map((p) => p.gruppe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [alle])
   const laeden = useMemo(() => [...new Set(alle.map((p) => p.aussteller))].sort((a, b) => a.localeCompare(b, 'de')), [alle])
 
   const auswahl = useMemo(() => {
     const q = suche.trim().toLowerCase()
-    return alle.filter((p) => (!jahr || p.datum.startsWith(jahr)) && (!laden || p.aussteller === laden) && (!gruppe || p.gruppe === gruppe) && (!q || p.text.toLowerCase().includes(q)))
-  }, [alle, jahr, laden, gruppe, suche])
+    return alle.filter((p) => (!jahr || p.datum.startsWith(jahr)) && (!laden || p.aussteller === laden) && (!gruppe || p.gruppe === gruppe) && hatTag(p.tags, wahl) && (!q || p.text.toLowerCase().includes(q)))
+  }, [alle, jahr, laden, gruppe, suche, wahl])
 
   const produkte = useMemo(() => {
     const m = new Map()
@@ -88,6 +91,19 @@ export default function Einkaeufe({ onNavigate }) {
     jeGruppe: [...auswahl.filter((p) => p.gruppe).reduce((m, p) => m.set(p.gruppe, (m.get(p.gruppe) || 0) + p.betrag), new Map()).entries()].sort((a, b) => b[1] - a[1]),
   }), [auswahl])
 
+  const jeTag = useMemo(() => {
+    const m = new Map()
+    for (const p of auswahl) for (const t of p.tags) {
+      const e = m.get(t.toLowerCase()) || { name: t, bons: new Set(), summe: 0 }
+      e.bons.add(p.rid); e.summe += p.betrag; m.set(t.toLowerCase(), e)
+    }
+    return [...m.values()].map((e) => ({ name: e.name, n: e.bons.size, summe: e.summe })).sort((a, b) => b.summe - a.summe)
+  }, [auswahl])
+  const [topProdukte, mehrP] = useTop5(produkte)
+  const [topLaeden, mehrL] = useTop5(k.jeLaden)
+  const [topGruppen, mehrGr] = useTop5(k.jeGruppe)
+  const [topAbw, mehrAbw] = useTop5(abweichend)
+
   const hinweise = (
     <>
       {(teilweise.length > 0 || lesen) && (
@@ -106,12 +122,13 @@ export default function Einkaeufe({ onNavigate }) {
         <div className="module">
           <table className="auswertung-tabelle">
             <thead><tr><th>Rechnung</th><th className="zahl">Positionen</th><th className="zahl">Gesamtbetrag</th><th className="zahl">Differenz</th></tr></thead>
-            <tbody>{abweichend.map(({ r, p }) => (
+            <tbody>{topAbw.map(({ r, p }) => (
               <tr key={r.id} className="produkt-zeile" onClick={() => setOffen(r.id)}>
                 <td>{fmtDatum(r.datum)} · {r.aussteller || r.dateiname}<div className="small muted">{r.positionen.length} Positionen · {r.seiten || '?'} Seite(n)</div></td>
                 <td className="zahl">{fmtBetrag(p.summe)}</td><td className="zahl">{fmtBetrag(r.betrag)}</td><td className="zahl"><strong>{fmtBetrag(p.differenz)}</strong></td>
               </tr>))}</tbody>
           </table>
+          {mehrAbw}
           <p className="small muted">Antippen öffnet die Rechnung. Unter „Erkannter Text anzeigen“ siehst du, welche Zeilen die App gelesen hat.</p>
         </div>
       )}
@@ -131,7 +148,7 @@ export default function Einkaeufe({ onNavigate }) {
   )
 
   return (
-    <>
+    <div className="kompakt">
       {hinweise}
       <div className="module">
         <div className="filterzeile">
@@ -141,16 +158,18 @@ export default function Einkaeufe({ onNavigate }) {
           <Field label="Produkt suchen"><input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="z. B. Milch" /></Field>
           <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csv([...auswahl].sort((a, b) => a.datum.localeCompare(b.datum)))}>⬇︎ Als CSV</button>
         </div>
+        <TagFilter tags={tags} wahl={wahl} onChange={setWahl} />
         <div className="dashboard-grid">
           <Stat label="Summe der Positionen" value={fmtBetrag(k.summe)} />
           <Stat label="Einkäufe" value={k.bons} sub={`${k.positionen} Positionen`} />
           <Stat label="Verschiedene Produkte" value={produkte.length} />
           <Stat label="Ø je Einkauf" value={fmtBetrag(k.bons ? k.summe / k.bons : 0)} />
         </div>
-        {k.jeLaden.length > 1 && <p className="small muted">{k.jeLaden.map(([l, s]) => `${l}: ${fmtBetrag(s)}`).join(' · ')}</p>}
+        {k.jeLaden.length > 1 && <p className="small muted">{topLaeden.map(([l, s]) => `${l}: ${fmtBetrag(s)}`).join(' · ')} {mehrL}</p>}
         {k.jeGruppe.length > 0 && !gruppe && (
           <div className="chip-row" style={{ marginTop: '.5rem' }}>
-            {k.jeGruppe.map(([g, s]) => <button key={g} className="filter-chip" onClick={() => setGruppe(g)}>{g} <b>{fmtBetrag(s)}</b></button>)}
+            {topGruppen.map(([g, s]) => <button key={g} className="filter-chip" onClick={() => setGruppe(g)}>{g} <b>{fmtBetrag(s)}</b></button>)}
+            {mehrGr}
           </div>
         )}
       </div>
@@ -168,7 +187,7 @@ export default function Einkaeufe({ onNavigate }) {
           <table className="auswertung-tabelle">
             <thead><tr><th>Produkt</th><th className="zahl">Käufe</th><th className="zahl">Summe</th><th className="zahl opt">Ø Preis</th><th className="zahl">Zuletzt</th></tr></thead>
             <tbody>
-              {produkte.map((p) => (
+              {topProdukte.map((p) => (
                 <Fragment key={p.key}>
                   <tr className="produkt-zeile" onClick={() => setAuf(auf === p.key ? null : p.key)}>
                     <td><span className={`pfeil${auf === p.key ? ' auf' : ''}`}>▶</span> {p.name}<div className="small muted">{p.laeden.join(', ')}{p.kaeufe[0].gruppe ? ` · ${p.kaeufe[0].gruppe}` : ''}</div></td>
@@ -193,9 +212,16 @@ export default function Einkaeufe({ onNavigate }) {
             </tbody>
           </table>
         ) : <Empty>Keine Positionen für diese Auswahl.</Empty>}
+        {mehrP}
         <p className="small muted" style={{ marginTop: '.6rem' }}>Preisänderung: Stückpreis beim letzten gegenüber dem ersten Kauf im gewählten Zeitraum. Gleich geschriebene Produkte werden zusammengefasst (Groß-/Kleinschreibung und Satzzeichen egal).</p>
       </div>
+      {jeTag.length > 0 && (
+        <div className="module">
+          <h2>Je Hashtag</h2>
+          <TagTabelle zeilen={jeTag} onWahl={(t) => setWahl([t])} />
+        </div>
+      )}
       {offen && <Detail id={offen} onClose={() => setOffen(null)} />}
-    </>
+    </div>
   )
 }
