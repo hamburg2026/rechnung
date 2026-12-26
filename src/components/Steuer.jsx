@@ -4,7 +4,7 @@ import { useData } from '../DataContext'
 import { alleTags } from './Tags'
 import { ablageName } from '../erkennung'
 import { steuerAufstellung } from '../steuer'
-import { fmtBetrag, fmtDatum } from './ui'
+import { fmtBetrag, fmtDatum, TagFilter } from './ui'
 import Detail from './Detail'
 
 function csvHerunterladen(belege, jahr) {
@@ -65,7 +65,7 @@ export default function Steuer() {
   // Ohne eigene Auswahl gelten alle Hashtags, die „Steuer“ im Namen haben
   const gespeichert = settings.steuerTags
   const wahl = tags.filter((t) => (gespeichert ? gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()) : /steuer/i.test(t)))
-  const umschalten = (t) => setSettings({ ...settings, steuerTags: wahl.includes(t) ? wahl.filter((w) => w !== t) : [...wahl, t] })
+  const waehlen = (neu) => setSettings({ ...settings, steuerTags: neu })
   const a = steuerAufstellung(rechnungen, tagsVon, wahl, jahr)
 
   return (
@@ -76,16 +76,12 @@ export default function Steuer() {
             <option value="">Alle Jahre</option>{jahre.map((j) => <option key={j}>{j}</option>)}
           </select>
         </label>
-        <fieldset>
-          <legend>Steuerrelevante Hashtags</legend>
-          {tags.length ? tags.map((t) => (
-            <label key={t}><input type="checkbox" checked={wahl.includes(t)} onChange={() => umschalten(t)} /> #{t}</label>
-          )) : <span>Noch keine Hashtags vergeben. Du kannst sie in einer Rechnung oder beim Rechnungssteller eintragen.</span>}
-        </fieldset>
         <div className="steuer-knoepfe">
           <button onClick={() => window.print()} disabled={!a.belege.length}>Drucken / als PDF sichern</button>
           <button onClick={() => csvHerunterladen(a.belege, jahr)} disabled={!a.belege.length}>CSV für Excel/Numbers</button>
         </div>
+        <TagFilter tags={tags} wahl={wahl} onChange={waehlen} leer="Noch keine gewählt" />
+        {!tags.length && <span>Noch keine Hashtags vergeben. Du kannst sie in einer Rechnung oder beim Rechnungssteller eintragen.</span>}
       </div>
 
       {(a.ohneBetrag > 0 || a.zuPruefen > 0) && (

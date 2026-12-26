@@ -68,16 +68,37 @@ export function useTop5(liste, n = 5) {
 // Hashtag-Filter: mehrere wählbar, es zählt jede Rechnung mit mindestens einem davon
 export const hatTag = (tags, wahl) => !wahl.length || tags.some((t) => wahl.some((w) => w.toLowerCase() === t.toLowerCase()))
 
-export function TagFilter({ tags, wahl, onChange }) {
+// Eingeklappt stehen nur die gewählten Hashtags da; die ganze Liste öffnet sich bei Bedarf
+export function TagFilter({ tags, wahl, onChange, leer = 'Alle' }) {
+  const [offen, setOffen] = useState(false)
+  const [suche, setSuche] = useState('')
   if (!tags.length) return null
+  const namen = tags.map((t) => t.name ?? t)
   const an = (name) => wahl.some((w) => w.toLowerCase() === name.toLowerCase())
+  const umschalten = (name) => onChange(an(name) ? wahl.filter((w) => w.toLowerCase() !== name.toLowerCase()) : [...wahl, name])
+  const treffer = namen.filter((n) => n.toLowerCase().includes(suche.trim().replace(/^#/, '').toLowerCase()))
   return (
-    <div className="filter-chips" role="group" aria-label="Nach Hashtags filtern">
-      <button type="button" className={`filter-chip${wahl.length ? '' : ' an'}`} onClick={() => onChange([])}>Alle</button>
-      {tags.map((t) => (
-        <button type="button" key={t.name} aria-pressed={an(t.name)} className={`filter-chip${an(t.name) ? ' an' : ''}`}
-          onClick={() => onChange(an(t.name) ? wahl.filter((w) => w.toLowerCase() !== t.name.toLowerCase()) : [...wahl, t.name])}>#{t.name}</button>
-      ))}
+    <div className="tag-wahl" role="group" aria-label="Hashtags">
+      <div className="tag-wahl-zeile">
+        <button type="button" className="tag-wahl-knopf" aria-expanded={offen} onClick={() => { setOffen(!offen); setSuche('') }}>
+          Hashtags{wahl.length ? ` (${wahl.length})` : ''} {offen ? '▲' : '▼'}
+        </button>
+        {wahl.length === 0 && <span className="small muted">{leer}</span>}
+        {wahl.map((w) => (
+          <button type="button" key={w} className="filter-chip an" onClick={() => umschalten(w)} aria-label={`#${w} abwählen`}>#{w} ✕</button>
+        ))}
+        {wahl.length > 1 && <button type="button" className="link small" onClick={() => onChange([])}>Auswahl leeren</button>}
+      </div>
+      {offen && (
+        <div className="tag-wahl-liste">
+          {namen.length > 8 && <input type="search" placeholder="Hashtag suchen …" aria-label="Hashtag suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />}
+          <div className="tag-wahl-raster">
+            {treffer.map((n) => <label key={n}><input type="checkbox" checked={an(n)} onChange={() => umschalten(n)} /> <span>#{n}</span></label>)}
+          </div>
+          {!treffer.length && <p className="small muted">Kein passender Hashtag.</p>}
+          <button type="button" className="tag-wahl-knopf" onClick={() => setOffen(false)}>Fertig</button>
+        </div>
+      )}
     </div>
   )
 }

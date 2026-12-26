@@ -789,10 +789,9 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 .steuer-leiste { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; font-size: .85rem; }
 .steuer-leiste > label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; }
 .steuer-leiste select { width: auto; border-radius: 2px; }
-.steuer-leiste fieldset { border: 1px solid #b8bcc2; border-radius: 2px; padding: .3rem .6rem .45rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; flex: 1 1 240px; }
-.steuer-leiste legend { font-weight: 600; padding: 0 .3rem; }
-.steuer-leiste fieldset label { display: flex; align-items: center; gap: .3rem; }
-.steuer-leiste fieldset input { width: auto; }
+.steuer-leiste .tag-wahl { flex-basis: 100%; margin: 0; }
+.steuer-leiste .tag-wahl-knopf, .steuer-leiste .filter-chip { border-radius: 2px; }
+.steuer-leiste .filter-chip.an { background: #4b5563; border-color: #4b5563; color: #fff; }
 .steuer-knoepfe { display: flex; flex-wrap: wrap; gap: .4rem; }
 .steuer-knoepfe button { background: #e9ebee; color: #1a1a1a; border: 1px solid #8d939c; border-radius: 2px; font-size: .82rem; padding: .4rem .7rem; }
 .steuer-hinweis { font-size: .85rem; border: 1px solid #c9a227; background: #fff8e1; padding: .5rem .75rem; margin-bottom: .75rem; }
@@ -815,3 +814,14 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
   .print-view tfoot { display: table-row-group; }
   html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
 }
+
+/* Einklappbare Hashtag-Auswahl */
+.tag-wahl { margin: 0 0 .75rem; }
+.tag-wahl-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
+.tag-wahl-knopf { background: #fff; color: #1a1a1a; border: 1px solid #b8bcc2; font-size: .85rem; padding: .35rem .75rem; }
+.tag-wahl-liste { margin-top: .5rem; border: 1px solid #b8bcc2; border-radius: 6px; padding: .6rem; background: #fff; }
+.tag-wahl-liste input[type=search] { max-width: 260px; margin-bottom: .5rem; }
+.tag-wahl-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 0 .75rem; max-height: 40vh; overflow-y: auto; margin-bottom: .5rem; }
+.tag-wahl-raster label { display: flex; align-items: center; gap: .4rem; padding: .25rem 0; font-size: .85rem; min-width: 0; }
+.tag-wahl-raster input { width: auto; flex: none; }
+.tag-wahl-raster span { overflow-wrap: anywhere; }
