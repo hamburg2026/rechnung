@@ -36,6 +36,8 @@ export default function Auswertung({ onNavigate }) {
   const [jahr, setJahr] = useState(() => jahre[0] || '') // Jahr, '12m', '24m' oder '' (alle)
   const [steller, setSteller] = useState('')
   const [detail, setDetail] = useState(null)
+  const [balken, setBalken] = useState(null) // angetippter Balken im Zeitverlauf
+  const zurListe = useCallback((el) => el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), [])
   // lange Verläufe zeigen zuerst die neuesten Monate
   const zumEnde = useCallback((el) => { if (el) el.scrollLeft = el.scrollWidth }, [])
   const einJahr = /^\d{4}$/.test(jahr) ? jahr : undefined
@@ -56,12 +58,14 @@ export default function Auswertung({ onNavigate }) {
   const a = useMemo(() => {
     const mit = auswahl.filter((r) => r.betrag != null)
     const summe = mit.reduce((s, r) => s + r.betrag, 0)
-    // Verlauf: je Monat (Jahr oder rollender Zeitraum gewählt) oder je Jahr (alle Jahre)
-    const monatsKeys = einJahr ? MON_KURZ.map((_, i) => `${einJahr}-${String(i + 1).padStart(2, '0')}`) : zeitraumMonate(jahr)
+    // Verlauf: bis zu zwei Jahre je Monat, längere Zeiträume und „Alle Jahre“ je Jahr
+    const monatsKeys = zeitraumMonate(jahr)
+    const jeMonat = monatsKeys.length > 0 && monatsKeys.length <= 24
     const summeVon = (k) => mit.filter((r) => r.datum.startsWith(k)).reduce((s, r) => s + r.betrag, 0)
-    const verlauf = jahr
+    const jahresKeys = jahr ? [...new Set(monatsKeys.map((k) => k.slice(0, 4)))] : [...new Set(auswahl.map((r) => r.datum.slice(0, 4)))].sort()
+    const verlauf = jeMonat
       ? monatsKeys.map((k) => { const i = +k.slice(5) - 1; return { id: k, k: einJahr ? MON_KURZ[i] : `${MON_KURZ[i]} ${k.slice(2, 4)}`, titel: `${MONATE[i]} ${k.slice(0, 4)}`, v: summeVon(k) } })
-      : [...new Set(mit.map((r) => r.datum.slice(0, 4)))].sort().map((j) => ({ id: j, k: j, titel: j, v: summeVon(j), jahr: j }))
+      : jahresKeys.map((j) => ({ id: j, k: j, titel: j, v: summeVon(j), jahr: j }))
     const jeA = new Map()
     for (const r of auswahl) {
       const e = jeA.get(r.aussteller) || { name: r.aussteller, n: 0, summe: 0, ohne: 0 }
@@ -72,7 +76,7 @@ export default function Auswertung({ onNavigate }) {
     return {
       summe, anzahl: auswahl.length, mitBetrag: mit.length, ohne: auswahl.length - mit.length,
       schnitt: mit.length ? summe / mit.length : 0, proMonat: monate ? summe / monate : 0,
-      verlauf, aussteller: [...jeA.values()].sort((x, y) => y.summe - x.summe || x.name.localeCompare(y.name, 'de')),
+      jeMonat, verlauf, aussteller: [...jeA.values()].sort((x, y) => y.summe - x.summe || x.name.localeCompare(y.name, 'de')),
       tags: summenJeTag(auswahl, tagsVon),
       groesste: [...mit].sort((x, y) => y.betrag - x.betrag),
     }
@@ -84,6 +88,8 @@ export default function Auswertung({ onNavigate }) {
   const [groesste, mehrG] = useTop5(a.groesste)
   const liste = useMemo(() => [...auswahl].sort((x, y) => y.datum.localeCompare(x.datum)), [auswahl])
   const [sichtbar, mehrR] = useTop5(liste)
+  const gewaehlt = a.verlauf.find((x) => x.id === balken)
+  const imBalken = gewaehlt ? liste.filter((r) => r.datum.startsWith(gewaehlt.id)) : []
   const mitProdukten = auswahl.filter((r) => r.positionen?.length).length
 
   if (!rechnungen.length) return <div className="module"><Empty>Noch keine Rechnungen – über „Hinzufügen“ geht es los.</Empty></div>
@@ -119,18 +125,40 @@ export default function Auswertung({ onNavigate }) {
       </div>
 
       <div className="module">
-        <h2>{jahr ? `Ausgaben je Monat, ${zeitraumName(jahr)}` : 'Ausgaben je Jahr'}</h2>
+        <h2>{a.jeMonat ? 'Ausgaben je Monat' : 'Ausgaben je Jahr'}{jahr ? `, ${zeitraumName(jahr)}` : ''}</h2>
         {a.verlauf.some((x) => x.v > 0) ? (
           <div className={`saeulen${a.verlauf.length > 12 ? ' lang' : ''}`} ref={zumEnde} key={`${jahr}-${steller}`}>
             {a.verlauf.map((x) => (
-              <button key={x.id} className="saeule" title={`${x.titel}: ${fmtBetrag(x.v)}`} onClick={() => x.jahr ? setJahr(x.jahr) : undefined}>
+              <button key={x.id} className={`saeule${x.id === balken ? ' an' : ''}`} aria-pressed={x.id === balken} title={`${x.titel}: ${fmtBetrag(x.v)}`} onClick={() => setBalken(x.id === balken ? null : x.id)}>
                 <b style={{ fontSize: '.68rem' }}>{x.v ? Math.round(x.v).toLocaleString('de-DE') : ''}</b>
                 <i style={{ height: `${Math.max(x.v ? 4 : 0, (x.v / maxV) * 60)}px` }} /><small>{x.k}</small>
               </button>
             ))}
           </div>
         ) : <Empty>Keine Beträge in diesem Zeitraum.</Empty>}
+        {!gewaehlt && a.verlauf.some((x) => x.v > 0) && <p className="small muted">Balken antippen, um die Rechnungen zu sehen.</p>}
       </div>
+
+      {gewaehlt && (
+        <div className="module" ref={zurListe} key={gewaehlt.id}>
+          <div className="module-head">
+            <h2>Rechnungen {gewaehlt.titel} ({imBalken.length})</h2>
+            {gewaehlt.jahr && <button className="btn-secondary" onClick={() => { setJahr(gewaehlt.jahr); setBalken(null) }}>Monate anzeigen</button>}
+            <button className="btn-secondary" onClick={() => setBalken(null)}>Schließen</button>
+          </div>
+          {imBalken.length ? (
+            <div className="zeilen">
+              {imBalken.map((r) => (
+                <button key={r.id} className="zeile" onClick={() => setDetail(r.id)}>
+                  <Ava name={r.aussteller} />
+                  <span className="zeile-text"><strong className="ellipsis">{r.aussteller}</strong><span className="small muted ellipsis">{fmtDatum(r.datum)}</span></span>
+                  <span className="zeile-betrag">{fmtBetrag(r.betrag)}</span>
+                </button>
+              ))}
+            </div>
+          ) : <Empty>Keine Rechnungen.</Empty>}
+        </div>
+      )}
 
       {steller && (
         <div className="module">

@@ -1,3 +1,4 @@
+import { bereich, zeitraumMonate, imZeitraum, zeitraumName } from '../zeitraum'
 import { useState } from 'react'
 
 export function Field({ label, hint, children, wide }) {
@@ -132,30 +133,31 @@ export function TagTabelle({ zeilen, onWahl }) {
   )
 }
 
-// Zeitraum: '' = alles, '12m' / '24m' = laufender Monat und die 11 bzw. 23 davor, sonst ein Jahr "2026"
-export function zeitraumMonate(z, heute = new Date()) {
-  const n = z === '12m' ? 12 : z === '24m' ? 24 : 0
-  return Array.from({ length: n }, (_, i) => {
-    const d = new Date(heute.getFullYear(), heute.getMonth() - (n - 1 - i), 1)
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-  })
-}
-export function imZeitraum(datum, z) {
-  if (!z) return true
-  const m = zeitraumMonate(z)
-  if (!m.length) return (datum || '').startsWith(z)
-  const k = (datum || '').slice(0, 7)
-  return k >= m[0] && k <= m[m.length - 1]
-}
-export const zeitraumName = (z) => (z === '12m' ? 'letzte 12 Monate' : z === '24m' ? 'letzte 2 Jahre' : z || 'gesamt')
+export { zeitraumMonate, imZeitraum, zeitraumName }
 
 export function ZeitraumWahl({ wert, jahre, onChange }) {
+  const b = bereich(wert)
+  // Auswahl „von–bis“: alle Jahre vom ältesten Beleg bis heute, auch solche ohne Rechnungen
+  const jetzt = new Date().getFullYear()
+  const erstes = Math.min(jetzt, ...jahre.map(Number))
+  const letztes = Math.max(jetzt, ...jahre.map(Number))
+  const alle = Array.from({ length: letztes - erstes + 1 }, (_, i) => String(letztes - i))
   return (
-    <select value={wert} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Alle Jahre</option>
-      <option value="12m">Letzte 12 Monate</option>
-      <option value="24m">Letzte 2 Jahre</option>
-      {jahre.map((j) => <option key={j}>{j}</option>)}
-    </select>
+    <span className="zeitraum-wahl">
+      <select aria-label="Zeitraum" value={b ? 'eigen' : wert} onChange={(e) => onChange(e.target.value === 'eigen' ? `${erstes}:${letztes}` : e.target.value)}>
+        <option value="">Alle Jahre</option>
+        <option value="12m">Letzte 12 Monate</option>
+        <option value="24m">Letzte 2 Jahre</option>
+        <option value="eigen">Von – bis …</option>
+        {jahre.map((j) => <option key={j}>{j}</option>)}
+      </select>
+      {b && (
+        <>
+          <select aria-label="Von Jahr" value={b[0]} onChange={(e) => onChange(`${e.target.value}:${b[1] < e.target.value ? e.target.value : b[1]}`)}>{alle.map((j) => <option key={j}>{j}</option>)}</select>
+          <span>bis</span>
+          <select aria-label="Bis Jahr" value={b[1]} onChange={(e) => onChange(`${b[0] > e.target.value ? e.target.value : b[0]}:${e.target.value}`)}>{alle.map((j) => <option key={j}>{j}</option>)}</select>
+        </>
+      )}
+    </span>
   )
 }
