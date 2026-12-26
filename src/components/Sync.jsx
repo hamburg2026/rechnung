@@ -66,7 +66,8 @@ export default function Sync() {
       const { file, now } = await buildFile()
       if (viaShare) {
         try {
-          await navigator.share({ files: [file], title: 'Rechnungs-Daten' })
+          // nur die Datei teilen: ein zusätzlicher Titel landet bei „In Dateien sichern“ als eigene Textdatei
+          await navigator.share({ files: [file] })
         } catch (err) {
           if (err.name === 'AbortError') { setMsg({ level: 'info', text: 'Abgebrochen, es wurde nichts gespeichert.' }); return }
           throw err
