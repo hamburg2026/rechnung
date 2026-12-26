@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { alleTags } from './Tags'
-import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag } from './ui'
+import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag, Ava, ZeitraumWahl, imZeitraum, zeitraumMonate, zeitraumName } from './ui'
+import Detail from './Detail'
 
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
@@ -32,7 +33,13 @@ export default function Auswertung({ onNavigate }) {
     setLauf({ fertig: true, text: `Fertig: bei ${e.gefunden} von ${e.geprueft} Rechnungen einen Betrag gefunden.${e.geprueft - e.gefunden > 0 ? ' Bei den übrigen steht kein erkennbarer Gesamtbetrag im Text – bitte in der Rechnung eintragen.' : ''}` })
   }
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
-  const [jahr, setJahr] = useState(() => jahre[0] || '')
+  const [jahr, setJahr] = useState(() => jahre[0] || '') // Jahr, '12m', '24m' oder '' (alle)
+  const [steller, setSteller] = useState('')
+  const [detail, setDetail] = useState(null)
+  // lange Verläufe zeigen zuerst die neuesten Monate
+  const zumEnde = useCallback((el) => { if (el) el.scrollLeft = el.scrollWidth }, [])
+  const einJahr = /^\d{4}$/.test(jahr) ? jahr : undefined
+  const stellerListe = useMemo(() => [...new Set(rechnungen.filter((r) => r.status === 'sortiert').map((r) => r.aussteller))].sort((a, b) => a.localeCompare(b, 'de')), [rechnungen])
   const [wahl, setWahl] = useState([])
   const tag = wahl.length === 1 ? wahl[0] : undefined
   const tags = useMemo(() => alleTags(rechnungen, tagsVon, regeln).filter((t) => t.n > 0), [rechnungen, tagsVon, regeln])
@@ -42,16 +49,19 @@ export default function Auswertung({ onNavigate }) {
   useEffect(() => { if (offen > 0) betraegeNachtragen() }, [offen, betraegeNachtragen])
 
   const auswahl = useMemo(() => rechnungen.filter((r) => r.status === 'sortiert'
-    && (!jahr || r.datum.startsWith(jahr))
-    && hatTag(tagsVon(r), wahl)), [rechnungen, jahr, wahl, tagsVon])
+    && imZeitraum(r.datum, jahr)
+    && (!steller || r.aussteller === steller)
+    && hatTag(tagsVon(r), wahl)), [rechnungen, jahr, steller, wahl, tagsVon])
 
   const a = useMemo(() => {
     const mit = auswahl.filter((r) => r.betrag != null)
     const summe = mit.reduce((s, r) => s + r.betrag, 0)
-    // Verlauf: je Monat (ein Jahr gewählt) oder je Jahr (alle Jahre)
+    // Verlauf: je Monat (Jahr oder rollender Zeitraum gewählt) oder je Jahr (alle Jahre)
+    const monatsKeys = einJahr ? MON_KURZ.map((_, i) => `${einJahr}-${String(i + 1).padStart(2, '0')}`) : zeitraumMonate(jahr)
+    const summeVon = (k) => mit.filter((r) => r.datum.startsWith(k)).reduce((s, r) => s + r.betrag, 0)
     const verlauf = jahr
-      ? MON_KURZ.map((m, i) => { const k = `${jahr}-${String(i + 1).padStart(2, '0')}`; return { k: m, titel: `${MONATE[i]} ${jahr}`, v: mit.filter((r) => r.datum.startsWith(k)).reduce((s, r) => s + r.betrag, 0) } })
-      : [...new Set(mit.map((r) => r.datum.slice(0, 4)))].sort().map((j) => ({ k: j, titel: j, v: mit.filter((r) => r.datum.startsWith(j)).reduce((s, r) => s + r.betrag, 0), jahr: j }))
+      ? monatsKeys.map((k) => { const i = +k.slice(5) - 1; return { id: k, k: einJahr ? MON_KURZ[i] : `${MON_KURZ[i]} ${k.slice(2, 4)}`, titel: `${MONATE[i]} ${k.slice(0, 4)}`, v: summeVon(k) } })
+      : [...new Set(mit.map((r) => r.datum.slice(0, 4)))].sort().map((j) => ({ id: j, k: j, titel: j, v: summeVon(j), jahr: j }))
     const jeA = new Map()
     for (const r of auswahl) {
       const e = jeA.get(r.aussteller) || { name: r.aussteller, n: 0, summe: 0, ohne: 0 }
@@ -66,12 +76,15 @@ export default function Auswertung({ onNavigate }) {
       tags: summenJeTag(auswahl, tagsVon),
       groesste: [...mit].sort((x, y) => y.betrag - x.betrag),
     }
-  }, [auswahl, jahr, tagsVon])
+  }, [auswahl, jahr, einJahr, tagsVon])
   const maxV = Math.max(1, ...a.verlauf.map((x) => x.v))
   const maxA = Math.max(1, ...a.aussteller.map((x) => x.summe))
 
   const [aussteller, mehrA] = useTop5(a.aussteller)
   const [groesste, mehrG] = useTop5(a.groesste)
+  const liste = useMemo(() => [...auswahl].sort((x, y) => y.datum.localeCompare(x.datum)), [auswahl])
+  const [sichtbar, mehrR] = useTop5(liste)
+  const mitProdukten = auswahl.filter((r) => r.positionen?.length).length
 
   if (!rechnungen.length) return <div className="module"><Empty>Noch keine Rechnungen – über „Hinzufügen“ geht es los.</Empty></div>
 
@@ -79,20 +92,21 @@ export default function Auswertung({ onNavigate }) {
     <div className="kompakt">
       <div className="module">
         <div className="filterzeile">
-          <Field label="Zeitraum">
-            <select value={jahr} onChange={(e) => setJahr(e.target.value)}>
-              <option value="">Alle Jahre</option>{jahre.map((j) => <option key={j}>{j}</option>)}
+          <Field label="Rechnungssteller">
+            <select value={steller} onChange={(e) => setSteller(e.target.value)}>
+              <option value="">Alle</option>{stellerListe.map((n) => <option key={n}>{n}</option>)}
             </select>
           </Field>
+          <Field label="Zeitraum"><ZeitraumWahl wert={jahr} jahre={jahre} onChange={setJahr} /></Field>
           <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csvHerunterladen([...auswahl].sort((x, y) => x.datum.localeCompare(y.datum)), tagsVon)}>⬇︎ Als CSV (Excel/Numbers)</button>
         </div>
         <TagFilter tags={tags} wahl={wahl} onChange={setWahl} />
         <div className="dashboard-grid">
-          <Stat label={`Summe ${jahr || 'gesamt'}${wahl.map((w) => ` · #${w}`).join('')}`} value={fmtBetrag(a.summe)} sub={`${a.mitBetrag} Rechnungen mit Betrag`} />
+          <Stat label={`Summe ${steller ? `${steller} · ` : ''}${zeitraumName(jahr)}${wahl.map((w) => ` · #${w}`).join('')}`} value={fmtBetrag(a.summe)} sub={`${a.mitBetrag} Rechnungen mit Betrag`} />
           <Stat label="Durchschnitt je Rechnung" value={fmtBetrag(a.schnitt)} />
           {jahr ? <Stat label="Durchschnitt je Monat" value={fmtBetrag(a.proMonat)} sub="über Monate mit Rechnungen" /> : <Stat label="Rechnungssteller" value={a.aussteller.length} />}
           <Stat label="Ohne Betrag" value={a.ohne} accent={a.ohne ? '#b45309' : undefined}
-            sub={a.ohne ? 'antippen zum Nachtragen' : 'alle erfasst'} onClick={a.ohne ? () => onNavigate('rechnungen', { ohneBetrag: true, jahr: jahr || undefined, tag }) : undefined} />
+            sub={a.ohne ? 'antippen zum Nachtragen' : 'alle erfasst'} onClick={a.ohne ? () => onNavigate('rechnungen', { ohneBetrag: true, jahr: einJahr, aussteller: steller || undefined, tag }) : undefined} />
         </div>
         {(ohneGesamt > 0 || lauf) && (
           <div className="banner">
@@ -105,11 +119,11 @@ export default function Auswertung({ onNavigate }) {
       </div>
 
       <div className="module">
-        <h2>{jahr ? `Ausgaben je Monat ${jahr}` : 'Ausgaben je Jahr'}</h2>
+        <h2>{jahr ? `Ausgaben je Monat, ${zeitraumName(jahr)}` : 'Ausgaben je Jahr'}</h2>
         {a.verlauf.some((x) => x.v > 0) ? (
-          <div className="saeulen">
+          <div className={`saeulen${a.verlauf.length > 12 ? ' lang' : ''}`} ref={zumEnde} key={`${jahr}-${steller}`}>
             {a.verlauf.map((x) => (
-              <button key={x.k} className="saeule" title={`${x.titel}: ${fmtBetrag(x.v)}`} onClick={() => x.jahr ? setJahr(x.jahr) : undefined}>
+              <button key={x.id} className="saeule" title={`${x.titel}: ${fmtBetrag(x.v)}`} onClick={() => x.jahr ? setJahr(x.jahr) : undefined}>
                 <b style={{ fontSize: '.68rem' }}>{x.v ? Math.round(x.v).toLocaleString('de-DE') : ''}</b>
                 <i style={{ height: `${Math.max(x.v ? 4 : 0, (x.v / maxV) * 60)}px` }} /><small>{x.k}</small>
               </button>
@@ -118,6 +132,27 @@ export default function Auswertung({ onNavigate }) {
         ) : <Empty>Keine Beträge in diesem Zeitraum.</Empty>}
       </div>
 
+      {steller && (
+        <div className="module">
+          <h2>Rechnungen von {steller}</h2>
+          {sichtbar.length ? (
+            <div className="zeilen">
+              {sichtbar.map((r) => (
+                <button key={r.id} className="zeile" onClick={() => setDetail(r.id)}>
+                  <Ava name={r.aussteller} />
+                  <span className="zeile-text"><strong className="ellipsis">{fmtDatum(r.datum)}</strong><span className="small muted ellipsis">{r.dateiname}</span></span>
+                  <span className="zeile-betrag">{fmtBetrag(r.betrag)}</span>
+                </button>
+              ))}
+            </div>
+          ) : <Empty>Keine Rechnungen in diesem Zeitraum.</Empty>}
+          {mehrR}
+          {mitProdukten > 0
+            ? <p><button onClick={() => onNavigate('einkaeufe', { laden: steller, zeitraum: jahr })}>🛒 Produkte von {steller} auswerten</button></p>
+            : <p className="small muted">Keine Produkte erfasst. Dafür unter <button className="link" onClick={() => onNavigate('regeln')}>Rechnungssteller</button> bei {steller} „Einzelpositionen erfassen“ einschalten.</p>}
+        </div>
+      )}
+
       <div className="dash-grid">
         <div className="module">
           <h2>Je Rechnungssteller</h2>
@@ -125,7 +160,7 @@ export default function Auswertung({ onNavigate }) {
             <thead><tr><th>Rechnungssteller</th><th className="zahl">Anzahl</th><th className="zahl">Summe</th><th className="zahl opt">Ø</th></tr></thead>
             <tbody>
               {aussteller.map((x) => (
-                <tr key={x.name} className="klickbar" onClick={() => onNavigate('rechnungen', { aussteller: x.name, jahr: jahr || undefined, tag })}>
+                <tr key={x.name} className="klickbar" onClick={() => setSteller(x.name)}>
                   <td>{x.name}<span className="anteil"><i style={{ width: `${(x.summe / maxA) * 100}%` }} /></span></td>
                   <td className="zahl">{x.n}{x.ohne ? <span className="muted small"> ({x.ohne} ohne)</span> : ''}</td>
                   <td className="zahl"><strong>{fmtBetrag(x.summe)}</strong></td>
@@ -151,9 +186,10 @@ export default function Auswertung({ onNavigate }) {
       {a.tags.length > 0 && (
         <div className="module">
           <h2>Je Hashtag</h2>
-          <TagTabelle zeilen={a.tags} onWahl={(t) => onNavigate('rechnungen', { tag: t, jahr: jahr || undefined })} />
+          <TagTabelle zeilen={a.tags} onWahl={(t) => onNavigate('rechnungen', { tag: t, jahr: einJahr, aussteller: steller || undefined })} />
         </div>
       )}
+      {detail && <Detail id={detail} onClose={() => setDetail(null)} />}
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { Fragment, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
 import { produktSchluessel, positionsPruefung } from '../erkennung'
 import { useAktionen } from '../aktionen'
-import { Stat, Empty, Field, fmtBetrag, fmtDatum, useTop5, hatTag, TagFilter, TagTabelle } from './ui'
+import { Stat, Empty, Field, fmtBetrag, fmtDatum, useTop5, hatTag, TagFilter, TagTabelle, ZeitraumWahl, imZeitraum } from './ui'
 import { alleTags } from './Tags'
 import Detail from './Detail'
 
@@ -20,7 +20,7 @@ function csv(zeilen) {
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 
-export default function Einkaeufe({ onNavigate }) {
+export default function Einkaeufe({ params = {}, onNavigate }) {
   const { rechnungen, regeln, tagsVon } = useData()
   const [wahl, setWahl] = useState([])
   const { teilweiseGelesen, vollstaendigLesen } = useAktionen()
@@ -37,8 +37,8 @@ export default function Einkaeufe({ onNavigate }) {
     const n = await vollstaendigLesen(teilweise, (t) => setLesen({ text: t }), abbruch)
     setLesen({ fertig: true, text: `Fertig: ${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} vollständig gelesen.` })
   }
-  const [jahr, setJahr] = useState('')
-  const [laden, setLaden] = useState('')
+  const [jahr, setJahr] = useState(params.zeitraum || '')
+  const [laden, setLaden] = useState(params.laden || '')
   const [gruppe, setGruppe] = useState('')
   const [suche, setSuche] = useState('')
   const [sort, setSort] = useState(() => merk('einkaufSort') || 'summe')
@@ -56,7 +56,7 @@ export default function Einkaeufe({ onNavigate }) {
 
   const auswahl = useMemo(() => {
     const q = suche.trim().toLowerCase()
-    return alle.filter((p) => (!jahr || p.datum.startsWith(jahr)) && (!laden || p.aussteller === laden) && (!gruppe || p.gruppe === gruppe) && hatTag(p.tags, wahl) && (!q || p.text.toLowerCase().includes(q)))
+    return alle.filter((p) => imZeitraum(p.datum, jahr) && (!laden || p.aussteller === laden) && (!gruppe || p.gruppe === gruppe) && hatTag(p.tags, wahl) && (!q || p.text.toLowerCase().includes(q)))
   }, [alle, jahr, laden, gruppe, suche, wahl])
 
   const produkte = useMemo(() => {
@@ -152,7 +152,7 @@ export default function Einkaeufe({ onNavigate }) {
       {hinweise}
       <div className="module">
         <div className="filterzeile">
-          <Field label="Zeitraum"><select value={jahr} onChange={(e) => setJahr(e.target.value)}><option value="">Alle Jahre</option>{jahre.map((j) => <option key={j}>{j}</option>)}</select></Field>
+          <Field label="Zeitraum"><ZeitraumWahl wert={jahr} jahre={jahre} onChange={setJahr} /></Field>
           <Field label="Geschäft"><select value={laden} onChange={(e) => setLaden(e.target.value)}><option value="">Alle</option>{laeden.map((l) => <option key={l}>{l}</option>)}</select></Field>
           {gruppen.length > 0 && <Field label="Warengruppe"><select value={gruppe} onChange={(e) => setGruppe(e.target.value)}><option value="">Alle</option>{gruppen.map((g) => <option key={g}>{g}</option>)}</select></Field>}
           <Field label="Produkt suchen"><input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="z. B. Milch" /></Field>

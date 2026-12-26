@@ -775,3 +775,9 @@ button.klein { padding: .3rem .65rem; font-size: .8rem; }
 .kompakt th, .kompakt td { padding: .35rem .5rem; }
 .kompakt th { font-size: .7rem; }
 button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; }
+
+/* Viele Säulen (z. B. 24 Monate): seitlich scrollen statt quetschen */
+.saeulen { overflow-x: auto; }
+.saeule { min-width: 26px; }
+.saeulen.lang .saeule { min-width: 42px; }
+.saeule small { white-space: nowrap; }

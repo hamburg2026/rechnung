@@ -110,3 +110,31 @@ export function TagTabelle({ zeilen, onWahl }) {
     </>
   )
 }
+
+// Zeitraum: '' = alles, '12m' / '24m' = laufender Monat und die 11 bzw. 23 davor, sonst ein Jahr "2026"
+export function zeitraumMonate(z, heute = new Date()) {
+  const n = z === '12m' ? 12 : z === '24m' ? 24 : 0
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(heute.getFullYear(), heute.getMonth() - (n - 1 - i), 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  })
+}
+export function imZeitraum(datum, z) {
+  if (!z) return true
+  const m = zeitraumMonate(z)
+  if (!m.length) return (datum || '').startsWith(z)
+  const k = (datum || '').slice(0, 7)
+  return k >= m[0] && k <= m[m.length - 1]
+}
+export const zeitraumName = (z) => (z === '12m' ? 'letzte 12 Monate' : z === '24m' ? 'letzte 2 Jahre' : z || 'gesamt')
+
+export function ZeitraumWahl({ wert, jahre, onChange }) {
+  return (
+    <select value={wert} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Alle Jahre</option>
+      <option value="12m">Letzte 12 Monate</option>
+      <option value="24m">Letzte 2 Jahre</option>
+      {jahre.map((j) => <option key={j}>{j}</option>)}
+    </select>
+  )
+}
