@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react'
 import { useData } from '../DataContext'
 import { syncStatus } from './Sync'
 import { Stat, Ava, Empty, RecCard, fmtDatum, fmtBetrag, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag } from './ui'
-import { alleTags } from './Tags'
+import { alleTags, TagChips } from './Tags'
 import Detail from './Detail'
 
 export default function Uebersicht({ onNavigate }) {
-  const { rechnungen, tagsVon } = useData()
+  const { rechnungen, tagsVon, kategorieVon, kommentarVon } = useData()
   const [wahl, setWahl] = useState([])
   const tags = useMemo(() => alleTags(rechnungen, tagsVon), [rechnungen, tagsVon])
   const gefiltert = useMemo(() => rechnungen.filter((r) => hatTag(tagsVon(r), wahl)), [rechnungen, wahl, tagsVon])
@@ -22,7 +22,7 @@ export default function Uebersicht({ onNavigate }) {
       sortiert: sortiert.length,
       jahre: Object.entries(jahre).sort((a, b) => a[0].localeCompare(b[0])).slice(-8),
       aussteller: Object.entries(aus).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')),
-      neu: [...gefiltert].sort((a, b) => (b.hinzugefuegt || 0) - (a.hinzugefuegt || 0)).slice(0, 30),
+      neu: [...gefiltert].sort((a, b) => (b.hinzugefuegt || 0) - (a.hinzugefuegt || 0)).slice(0, 50),
       jeTag: summenJeTag(sortiert, tagsVon),
       jahr: String(new Date().getFullYear()),
       summeJahr: sortiert.filter((r) => r.datum.startsWith(String(new Date().getFullYear()))).reduce((x, r) => x + (r.betrag || 0), 0),
@@ -30,7 +30,6 @@ export default function Uebersicht({ onNavigate }) {
   }, [gefiltert, tagsVon])
   const maxJ = Math.max(1, ...s.jahre.map((j) => j[1]))
   const [top, mehrA] = useTop5(s.aussteller), maxA = Math.max(1, ...s.aussteller.map((a) => a[1]))
-  const [neu, mehrNeu] = useTop5(s.neu)
   const sync = syncStatus()
 
   if (!rechnungen.length) return (
@@ -90,15 +89,22 @@ export default function Uebersicht({ onNavigate }) {
         <h2>Zuletzt hinzugefügt</h2>
         {zuPruefen > 0 && <div style={{ marginBottom: '0.75rem' }}><RecCard level="neutral">{zuPruefen} {zuPruefen === 1 ? 'Rechnung wartet' : 'Rechnungen warten'} auf Prüfung. <button className="link" onClick={() => onNavigate('pruefen')}>Ansehen</button></RecCard></div>}
         <div className="zeilen">
-          {neu.map((r) => (
-            <button key={r.id} className="zeile" onClick={() => setOffen(r.id)}>
-              <Ava name={r.aussteller} status={r.status} />
-              <span className="zeile-text"><strong className="ellipsis">{r.aussteller || r.dateiname}{r.status === 'pruefen' && <span className="badge badge-warn">zu prüfen</span>}</strong><span className="small muted ellipsis">{r.dateiname}</span></span>
-              <span className="zeile-datum">{fmtDatum(r.datum)}</span>
-            </button>
-          ))}
+          {s.neu.map((r) => {
+            const tags = tagsVon(r), kategorie = kategorieVon(r), kommentar = kommentarVon(r)
+            return (
+              <button key={r.id} className="zeile" onClick={() => setOffen(r.id)}>
+                <Ava name={r.aussteller} status={r.status} />
+                <span className="zeile-text">
+                  <strong className="ellipsis">{r.aussteller || r.dateiname}{r.status === 'pruefen' && <span className="badge badge-warn">zu prüfen</span>}</strong>
+                  <span className="small muted ellipsis">{r.dateiname}</span>
+                  {(kategorie || tags.length > 0) && <span className="zeile-merkmale">{kategorie && <span className="kategorie-chip">{kategorie}</span>}<TagChips tags={tags} klein /></span>}
+                  {kommentar && <span className="small zeile-kommentar">{kommentar}</span>}
+                </span>
+                <span className="zeile-datum">{fmtDatum(r.datum)}</span>
+              </button>
+            )
+          })}
         </div>
-        {mehrNeu}
       </div>
       </div>
       {offen && <Detail id={offen} onClose={() => setOffen(null)} />}

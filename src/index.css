@@ -850,3 +850,6 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 @media print { .print-view tr.kat-kopf, .print-view tr.mit-detail { break-after: avoid; } }
 .zeile.zweispaltig { grid-template-columns: minmax(0, 1fr) auto; }
 @media (max-width: 1100px) { .steuer .steuer-blatt .datei { display: none; } }
+.zeile-merkmale { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .15rem; }
+.kategorie-chip { font-size: .72rem; font-weight: 700; border: 1px solid var(--color-border); border-radius: 4px; padding: 0 .35rem; }
+.zeile-kommentar { font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
