@@ -18,6 +18,8 @@ export default function Hinzufuegen({ onNavigate }) {
   const [offen, setOffen] = useState(null)
   const [laeuft, setLaeuft] = useState(false)
   const [ziehen, setZiehen] = useState(false)
+  const [nurSeite1, setNurSeite1] = useState(() => lsGet('ocrNurSeite1', false))
+  const waehleSeiten = (an) => { setNurSeite1(an); localStorage.setItem('ocrNurSeite1', JSON.stringify(an)) }
 
   async function starte(liste) {
     if (!liste.length || laeuft) return
@@ -57,6 +59,10 @@ export default function Hinzufuegen({ onNavigate }) {
         </div>
         <input ref={dateiRef} type="file" accept="application/pdf,.pdf" multiple style={{ display: 'none' }}
           onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = '' }} />
+        <label className="scan-option">
+          <input type="checkbox" className="kasten" checked={nurSeite1} disabled={laeuft} onChange={(e) => waehleSeiten(e.target.checked)} />
+          <span>Bei Scans nur die erste Seite erkennen (schneller)<small className="muted">Steht der Betrag erst auf einer späteren Seite, fehlt er oder ist falsch. PDFs mit echtem Text werden immer ganz gelesen.</small></span>
+        </label>
         <p className="small muted" style={{ marginTop: '0.75rem' }}>
           Die App liest jede Rechnung direkt auf diesem Gerät: Text der PDF, bei E-Rechnungen die eingebetteten Daten, bei Scans die Texterkennung. Nichts wird hochgeladen. Rechnungen, die schon vorhanden sind, werden erkannt und übersprungen.
         </p>

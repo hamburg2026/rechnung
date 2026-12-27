@@ -9,6 +9,9 @@ import { vorgaben } from './vorgaben'
 
 const istPdf = (buf) => { const b = new Uint8Array(buf, 0, Math.min(1024, buf.byteLength)); return new TextDecoder().decode(b).includes('%PDF') }
 
+// Schalter unter „Hinzufügen“: bei Scans nur die erste Seite per Texterkennung lesen (gilt je Gerät)
+const scanOption = () => (lsGet('ocrNurSeite1', false) ? { ocrSeiten: 1 } : {})
+
 export function useAktionen() {
   const { regeln, setRechnungen, merkeText, aendern, texte, tagsVon } = useData()
   const regelnRef = useRef(regeln); regelnRef.current = regeln
@@ -46,7 +49,7 @@ export function useAktionen() {
         let rec
         if (ablage && !ablage.sonder && ablage.datum && ablage.aussteller) {
           // Bereits abgelegte Rechnung: Ordner = Rechnungssteller, Dateianfang = Datum
-          const g = await liesPdf(buf, melde).catch(() => ({ text: '', quelle: 'PDF-Text' }))
+          const g = await liesPdf(buf, melde, scanOption()).catch(() => ({ text: '', quelle: 'PDF-Text' }))
           await merkeText(id, g.text || '')
           const b = g.eBetrag ?? findeBetrag(g.text || '').betrag
           const regel = regelnRef.current.find((x) => x.name.toLowerCase() === ablage.aussteller.toLowerCase())
@@ -55,7 +58,7 @@ export function useAktionen() {
             betrag: b, betragQuelle: b == null ? null : g.eBetrag != null ? 'E-Rechnung' : 'Text', eBetrag: g.eBetrag ?? null,
             ...(pos ? { positionen: pos, positionenQuelle: g.ePositionen?.length ? 'E-Rechnung' : 'Text', positionenStand: POS_REGELSTAND, ePositionen: g.ePositionen || null } : {}) }
         } else {
-          const g = await liesPdf(buf, melde)
+          const g = await liesPdf(buf, melde, scanOption())
           await merkeText(id, g.text)
           const e = erkenne(g, regelnRef.current)
           // Aus der Mac-Ablage: Ordnername = Rechnungssteller, Dateianfang = Datum – beides hat Vorrang
@@ -91,7 +94,7 @@ export function useAktionen() {
       if (text == null || text.replace(/\s/g, '').length < 40) {
         const buf = await pdfLaden(r.id)
         if (!buf) continue
-        try { const g = await liesPdf(buf, melden); text = g.text; await merkeText(r.id, text) } catch { continue }
+        try { const g = await liesPdf(buf, melden, scanOption()); text = g.text; await merkeText(r.id, text) } catch { continue }
       }
       const e = erkenne({ text, eDatum: r.eDatum, eAussteller: r.eAussteller, eBetrag: r.eBetrag, ePositionen: r.ePositionen }, regelnRef.current)
       if (e.status === 'sortiert') sortiert++

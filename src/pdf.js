@@ -100,17 +100,17 @@ async function ocrText(pdf, fortschritt, maxSeiten = MAX_SEITEN_OCR) {
 }
 
 // Liest eine PDF vollständig aus: Text (ggf. per OCR) und E-Rechnungsdaten
-export async function liesPdf(buffer, fortschritt, { ocr = true } = {}) {
+export async function liesPdf(buffer, fortschritt, { ocr = true, ocrSeiten = MAX_SEITEN_OCR } = {}) {
   const pdf = await ladePdf(buffer)
   try {
     const e = await eRechnung(pdf)
     fortschritt?.('Lese Text …')
     let text = await pdfText(pdf), quelle = 'PDF-Text'
     if (ocr && text.replace(/\s/g, '').length < 40) {
-      text = await ocrText(pdf, fortschritt)
+      text = await ocrText(pdf, fortschritt, ocrSeiten)
       quelle = 'Texterkennung'
     }
-    const textSeiten = Math.min(pdf.numPages, quelle === 'PDF-Text' ? MAX_SEITEN_TEXT : MAX_SEITEN_OCR)
+    const textSeiten = Math.min(pdf.numPages, quelle === 'PDF-Text' ? MAX_SEITEN_TEXT : ocrSeiten)
     return { text, quelle, seiten: pdf.numPages, textSeiten, ...e }
   } finally { pdf.destroy() }
 }
