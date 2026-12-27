@@ -55,25 +55,22 @@ function Blatt({ a, jahr, onBeleg }) {
         <tbody>{a.abschnitte.map((s) => <tr key={s.name}><td>#{s.name}</td><td className="zahl">{s.zeilen.length}</td><td className="zahl">{fmtBetrag(s.summe)}</td></tr>)}</tbody>
         <tfoot><tr><td>Gesamt</td><td className="zahl">{a.belege.length}</td><td className="zahl">{fmtBetrag(a.summe)}</td></tr></tfoot>
       </table>
-      {a.mehrfach > 0 && <p className="fussnote">{a.mehrfach === 1 ? 'Ein Beleg trägt' : `${a.mehrfach} Belege tragen`} mehrere der gewählten Hashtags und steht in jedem Abschnitt, zählt in „Gesamt“ aber nur einmal.</p>}
+      {a.mehrfach > 0 && <p className="fussnote">{a.mehrfach === 1 ? 'Ein Beleg trägt' : `${a.mehrfach} Belege tragen`} mehrere der gewählten Hashtags und zählt bei jedem davon mit, in „Gesamt“ aber nur einmal.</p>}
 
-      {a.abschnitte.map((s) => (
-        <section key={s.name}>
-          <h3>#{s.name}</h3>
-          {s.zeilen.length === 0 ? <p className="fussnote">Keine Belege in diesem Zeitraum.</p> : (
-            <table className="belege">
-              <thead><tr><th>Referenz</th><th>Datum</th><th>Rechnungssteller</th><th className="opt">Datei</th><th className="zahl">Betrag</th></tr></thead>
-              <tbody>{s.zeilen.map((r) => (
-                <tr key={r.id} className={onBeleg ? 'klickbar' : ''} onClick={onBeleg && (() => onBeleg(r.id))}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{referenz(r)}</td><td>{fmtDatum(r.datum)}</td><td>{r.aussteller}</td><td className="opt">{ablageName(r)}</td>
-                  <td className="zahl">{r.betrag == null ? 'fehlt' : fmtBetrag(r.betrag)}</td>
-                </tr>
-              ))}</tbody>
-              <tfoot><tr><td colSpan="3">Summe #{s.name}</td><td className="opt" /><td className="zahl">{fmtBetrag(s.summe)}</td></tr></tfoot>
-            </table>
-          )}
-        </section>
-      ))}
+      <h3>Belege</h3>
+      {a.belege.length === 0 ? <p className="fussnote">Keine Belege in diesem Zeitraum.</p> : (
+        <table className="belege">
+          <thead><tr><th>Referenz</th><th>Datum</th><th>Rechnungssteller</th><th className="opt">Hashtags</th><th className="opt">Datei</th><th className="zahl">Betrag</th></tr></thead>
+          <tbody>{a.belege.map((r) => (
+            <tr key={r.id} className={onBeleg ? 'klickbar' : ''} onClick={onBeleg && (() => onBeleg(r.id))}>
+              <td style={{ whiteSpace: 'nowrap' }}>{referenz(r)}</td><td>{fmtDatum(r.datum)}</td><td>{r.aussteller}</td>
+              <td className="opt">{r.hashtags.map((t) => `#${t}`).join(' ')}</td><td className="opt">{ablageName(r)}</td>
+              <td className="zahl">{r.betrag == null ? 'fehlt' : fmtBetrag(r.betrag)}</td>
+            </tr>
+          ))}</tbody>
+          <tfoot><tr><td colSpan="3">Gesamt</td><td className="opt" /><td className="opt" /><td className="zahl">{fmtBetrag(a.summe)}</td></tr></tfoot>
+        </table>
+      )}
     </div>
   )
 }
