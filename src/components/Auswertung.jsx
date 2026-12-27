@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { alleTags } from './Tags'
-import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag, Ava, ZeitraumWahl, imZeitraum, zeitraumMonate, zeitraumName } from './ui'
+import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag, Ava, ZeitraumWahl, imZeitraum, zeitraumMonate, zeitraumName, seitenText } from './ui'
 import Detail from './Detail'
 import ProdukteVerlauf from './ProdukteVerlauf'
 
@@ -22,7 +22,7 @@ function csvHerunterladen(liste, tagsVon) {
 }
 
 export default function Auswertung({ onNavigate }) {
-  const { rechnungen, texte, tagsVon, regeln } = useData()
+  const { rechnungen, texte, tagsVon, regeln, seitenVon } = useData()
   const { betraegeNachtragen, betraegeErmitteln } = useAktionen()
   const [lauf, setLauf] = useState(null)
   const abbruch = useRef(false)
@@ -152,7 +152,7 @@ export default function Auswertung({ onNavigate }) {
               {imBalken.map((r) => (
                 <button key={r.id} className="zeile" onClick={() => setDetail(r.id)}>
                   <Ava name={r.aussteller} />
-                  <span className="zeile-text"><strong className="ellipsis">{r.aussteller}</strong><span className="small muted ellipsis">{fmtDatum(r.datum)}</span></span>
+                  <span className="zeile-text"><strong className="ellipsis">{r.aussteller}</strong><span className="small muted ellipsis">{[fmtDatum(r.datum), seitenText(seitenVon(r))].filter(Boolean).join(' · ')}</span></span>
                   <span className="zeile-betrag">{fmtBetrag(r.betrag)}</span>
                 </button>
               ))}
@@ -169,7 +169,7 @@ export default function Auswertung({ onNavigate }) {
               {sichtbar.map((r) => (
                 <button key={r.id} className="zeile" onClick={() => setDetail(r.id)}>
                   <Ava name={r.aussteller} />
-                  <span className="zeile-text"><strong className="ellipsis">{fmtDatum(r.datum)}</strong><span className="small muted ellipsis">{r.dateiname}</span></span>
+                  <span className="zeile-text"><strong className="ellipsis">{fmtDatum(r.datum)}</strong><span className="small muted ellipsis">{[seitenText(seitenVon(r)), r.dateiname].filter(Boolean).join(' · ')}</span></span>
                   <span className="zeile-betrag">{fmtBetrag(r.betrag)}</span>
                 </button>
               ))}

@@ -5,7 +5,7 @@ import { ladePdf, seiteAufCanvas, liesPdf } from '../pdf'
 import { erkenne, ablageName, ablageOrdner } from '../erkennung'
 import { groesse } from '../daten'
 import { RegelEditor } from './Rechnungssteller'
-import { Field, RecCard, fmtDatum, fmtBetrag, parseBetrag, betragText } from './ui'
+import { Field, RecCard, fmtDatum, fmtBetrag, parseBetrag, betragText, seitenText } from './ui'
 import { TagEingabe, alleTags, tagsZerlegen } from './Tags'
 import Positionen from './Positionen'
 import KategorieWahl from './KategorieWahl'
@@ -49,7 +49,7 @@ function PdfSeiten({ buffer }) {
 }
 
 export default function Detail({ id, onClose }) {
-  const { rechnungen, regeln, aendern, entfernen, texte, merkeText, ausstellerLernen, tagsVon, tagsDesAusstellers, regelVon, kategorieVon, kommentarVon } = useData()
+  const { rechnungen, regeln, aendern, entfernen, texte, merkeText, ausstellerLernen, tagsVon, tagsDesAusstellers, regelVon, kategorieVon, kommentarVon, seitenVon } = useData()
   const r = rechnungen.find((x) => x.id === id)
   const [buffer, setBuffer] = useState(undefined)
   const [datum, setDatum] = useState(r?.datum || '')
@@ -130,7 +130,7 @@ export default function Detail({ id, onClose }) {
         <div className="detail-kopf">
           <div style={{ minWidth: 0 }}>
             <strong className="ellipsis">{r.status === 'sortiert' ? `${r.aussteller} · ${fmtDatum(r.datum)}` : r.dateiname}{r.betrag != null ? ` · ${fmtBetrag(r.betrag)}` : ''}</strong>
-            <div className="small muted ellipsis">{r.status === 'sortiert' ? `${ablageOrdner(r)}/${name}` : 'Zu prüfen'} · {groesse(r.groesse)}</div>
+            <div className="small muted ellipsis">{r.status === 'sortiert' ? `${ablageOrdner(r)}/${name}` : 'Zu prüfen'} · {seitenVon(r) ? `${seitenText(seitenVon(r))} · ` : ''}{groesse(r.groesse)}</div>
           </div>
           <button className="btn-ghost" onClick={onClose} aria-label="Schließen">✕</button>
         </div>

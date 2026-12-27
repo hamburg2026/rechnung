@@ -898,3 +898,5 @@ input[type="checkbox"].kasten:checked::after { content: '✓'; color: #fff; font
 .steuer-blatt button.sort-kopf:hover { background: none; }
 .steuer-leiste select { max-width: 14rem; }
 .massen .steuer-leiste select { max-width: none; }
+.steuer-blatt .c-seiten { width: 1.7rem; }
+.steuer-blatt table.belege th { overflow: hidden; }

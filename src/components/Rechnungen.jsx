@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { groesse } from '../daten'
-import { Ava, Empty, fmtDatum, fmtBetrag, MONATE } from './ui'
+import { Ava, Empty, fmtDatum, fmtBetrag, MONATE, seitenText } from './ui'
 import Detail from './Detail'
 import { TagChips, alleTags } from './Tags'
 
@@ -49,7 +49,7 @@ function Baum({ liste, art, wahl, onWahl }) {
 }
 
 export default function Rechnungen({ params = {}, nurPruefen = false }) {
-  const { rechnungen, texte, zuPruefen, tagsVon, regeln } = useData()
+  const { rechnungen, texte, zuPruefen, tagsVon, regeln, seitenVon } = useData()
   const { erneutPruefen } = useAktionen()
   const [wahl, setWahl] = useState({ jahr: params.jahr || null, aussteller: params.aussteller || null, tag: params.tag || null, ohneBetrag: !!params.ohneBetrag })
   const [suche, setSuche] = useState('')
@@ -160,7 +160,7 @@ export default function Rechnungen({ params = {}, nurPruefen = false }) {
                       <TagChips tags={tagsVon(r)} klein />
                     </span>
                     <span className="zeile-datum">{fmtDatum(r.datum)}<span className={`zeile-betrag${r.betrag == null ? ' leer' : ''}`}>{r.betrag == null ? 'kein Betrag' : fmtBetrag(r.betrag)}</span></span>
-                    <span className="zeile-groesse small muted">{groesse(r.groesse)}</span>
+                    <span className="zeile-groesse small muted">{seitenText(seitenVon(r))}<br />{groesse(r.groesse)}</span>
                   </button>
                 </div>
               )

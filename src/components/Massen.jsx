@@ -12,7 +12,7 @@ const ARTEN = { kategorie: 'Steuerkategorie setzen', tagDazu: 'Hashtag hinzufüg
 const OHNE = '—' // Filter „ohne Steuerkategorie“
 
 export default function Massen() {
-  const { rechnungen, regeln, setRechnungen, tagsVon, regelVon, kategorieVon, kommentarVon } = useData()
+  const { rechnungen, regeln, setRechnungen, tagsVon, regelVon, kategorieVon, kommentarVon, seitenVon } = useData()
   const [filter, setFilter] = useState({ jahr: '', steller: '', tag: '', kategorie: '', suche: '' })
   const [ids, setIds] = useState(() => new Set())
   const [art, setArt] = useState('kategorie')
@@ -30,7 +30,7 @@ export default function Massen() {
 
   const q = filter.suche.trim().toLowerCase()
   const spalten = {
-    datum: (r) => r.datum, aussteller: (r) => r.aussteller, betrag: (r) => r.betrag,
+    datum: (r) => r.datum, seiten: seitenVon, aussteller: (r) => r.aussteller, betrag: (r) => r.betrag,
     kategorie: kategorieVon, hashtags: (r) => tagsVon(r).join(' '), kommentar: kommentarVon,
   }
   const kopf = { sort, onSort: setSort }
@@ -98,7 +98,7 @@ export default function Massen() {
         <table className="massen-tabelle">
           <thead><tr>
             <th className="wahl"><input type="checkbox" className="kasten" checked={alle} onChange={() => setIds(alle ? new Set() : new Set(liste.map((r) => r.id)))} aria-label="Alle ankreuzen" /></th>
-            <SortKopf spalte="datum" {...kopf}>Datum</SortKopf><SortKopf spalte="aussteller" {...kopf}>Rechnungssteller</SortKopf>
+            <SortKopf spalte="datum" {...kopf}>Datum</SortKopf><SortKopf spalte="seiten" className="zahl" {...kopf}>Seiten</SortKopf><SortKopf spalte="aussteller" {...kopf}>Rechnungssteller</SortKopf>
             <SortKopf spalte="betrag" className="zahl" {...kopf}>Betrag</SortKopf><SortKopf spalte="kategorie" {...kopf}>Steuerkategorie</SortKopf>
             <SortKopf spalte="hashtags" {...kopf}>Hashtags</SortKopf><SortKopf spalte="kommentar" {...kopf}>Kommentar</SortKopf>
           </tr></thead>
@@ -106,7 +106,7 @@ export default function Massen() {
             {liste.map((r) => (
               <tr key={r.id} className="klickbar" onClick={() => setDetail(r.id)}>
                 <td className="wahl" onClick={(e) => e.stopPropagation()}><label><input type="checkbox" className="kasten" checked={ids.has(r.id)} onChange={() => waehle(r.id)} aria-label={`${r.aussteller} ${fmtDatum(r.datum)} ankreuzen`} /></label></td>
-                <td className="fest">{fmtDatum(r.datum)}</td><td>{r.aussteller}</td><td className="zahl">{r.betrag == null ? '–' : fmtBetrag(r.betrag)}</td>
+                <td className="fest">{fmtDatum(r.datum)}</td><td className="zahl">{seitenVon(r) || ''}</td><td>{r.aussteller}</td><td className="zahl">{r.betrag == null ? '–' : fmtBetrag(r.betrag)}</td>
                 <td>{kategorieVon(r)}</td><td>{tagsVon(r).map((t) => `#${t}`).join(' ')}</td><td>{kommentarVon(r)}</td>
               </tr>
             ))}

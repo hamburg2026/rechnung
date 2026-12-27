@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../DataContext'
 import { syncStatus } from './Sync'
-import { Stat, Ava, Empty, RecCard, fmtDatum, fmtBetrag, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag } from './ui'
+import { Stat, Ava, Empty, RecCard, fmtDatum, fmtBetrag, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag, seitenText } from './ui'
 import { alleTags, TagChips } from './Tags'
 import Detail from './Detail'
 
 export default function Uebersicht({ onNavigate }) {
-  const { rechnungen, tagsVon, kategorieVon, kommentarVon } = useData()
+  const { rechnungen, tagsVon, kategorieVon, kommentarVon, seitenVon } = useData()
   const [wahl, setWahl] = useState([])
   const tags = useMemo(() => alleTags(rechnungen, tagsVon), [rechnungen, tagsVon])
   const gefiltert = useMemo(() => rechnungen.filter((r) => hatTag(tagsVon(r), wahl)), [rechnungen, wahl, tagsVon])
@@ -101,7 +101,7 @@ export default function Uebersicht({ onNavigate }) {
                   <TagChips tags={tags} klein />
                   {kommentar && <span className="small muted ellipsis zeile-kommentar" title={kommentar}>{kommentar}</span>}
                 </span>
-                <span className="zeile-datum">{fmtDatum(r.datum)}</span>
+                <span className="zeile-datum">{fmtDatum(r.datum)}<span className="small muted">{seitenText(seitenVon(r))}</span></span>
               </button>
             )
           })}

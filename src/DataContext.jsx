@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo } 
 import { lsGet } from './lsGet'
 import { stampChanges } from './sync'
 import { alleTexte, textSpeichern, loeschen } from './db'
+import { useSeitenzahlen } from './seitenzahl'
 import { kategorieMit, kommentarMit } from './vorgaben'
 import { suchbegriffeVorschlagen, autoRegelId, findeAussteller, findePositionen, POS_REGELSTAND } from './erkennung'
 
@@ -38,6 +39,8 @@ export function DataProvider({ children }) {
   const [settingsRaw, setSettingsRaw] = useState(() => lsGet('settings', {}))
   const [texte, setTexte] = useState(() => new Map())
   const [texteGeladen, setTexteGeladen] = useState(false)
+
+  const seitenVon = useSeitenzahlen(rechnungen)
 
   useEffect(() => { alleTexte().then(setTexte).catch(() => {}).finally(() => setTexteGeladen(true)) }, [])
 
@@ -132,7 +135,7 @@ export function DataProvider({ children }) {
 
   const value = {
     rechnungen, setRechnungen, regeln, setRegeln, settings: settingsRaw, setSettings,
-    texte, merkeText, aendern, entfernen, zuPruefen, ausstellerLernen, tagsVon, tagsDesAusstellers, regelVon, kategorieVon, kommentarVon,
+    texte, merkeText, aendern, entfernen, zuPruefen, ausstellerLernen, tagsVon, tagsDesAusstellers, regelVon, kategorieVon, kommentarVon, seitenVon,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

@@ -16,9 +16,9 @@ import { sortiere } from '../sortieren'
 
 function csvHerunterladen(belege, jahr) {
   const feld = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-  const zeilen = [['Referenz', 'Steuerkategorie', 'Rechnungsdatum', 'Rechnungssteller', 'Betrag (EUR)', 'Hashtags', 'Datei', 'Kommentar', 'Hochgeladen am'].join(';')]
+  const zeilen = [['Referenz', 'Steuerkategorie', 'Rechnungsdatum', 'Rechnungssteller', 'Betrag (EUR)', 'Hashtags', 'Datei', 'Kommentar', 'Hochgeladen am', 'Seiten'].join(';')]
   for (const r of belege) {
-    zeilen.push([referenz(r), r.kategorie, fmtDatum(r.datum), r.aussteller, r.betrag == null ? '' : r.betrag.toFixed(2).replace('.', ','), r.hashtags.join(', '), ablageName(r), r.kommentar, r.stbDatum ? fmtDatum(r.stbDatum) : ''].map(feld).join(';'))
+    zeilen.push([referenz(r), r.kategorie, fmtDatum(r.datum), r.aussteller, r.betrag == null ? '' : r.betrag.toFixed(2).replace('.', ','), r.hashtags.join(', '), ablageName(r), r.kommentar, r.stbDatum ? fmtDatum(r.stbDatum) : '', r.seiten || ''].map(feld).join(';'))
   }
   const url = URL.createObjectURL(new Blob(['\uFEFF' + zeilen.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a'); a.href = url; a.download = `Steuerbelege-${jahr || 'alle-Jahre'}.csv`; a.click()
@@ -49,14 +49,14 @@ const kurz = (d) => fmtDatum(d).replace(/\.\d\d(?=\d\d$)/, '.')
 
 // Werte je Spalte zum Sortieren (innerhalb der Steuerkategorie)
 const SPALTEN = {
-  referenz: (r) => referenz(r), datum: (r) => r.datum, aussteller: (r) => r.aussteller, hashtags: (r) => r.hashtags.join(' '),
+  referenz: (r) => referenz(r), datum: (r) => r.datum, seiten: (r) => r.seiten, aussteller: (r) => r.aussteller, hashtags: (r) => r.hashtags.join(' '),
   kommentar: (r) => r.kommentar, upload: (r) => r.stbDatum, betrag: (r) => r.betrag,
 }
 
 function Blatt({ a, jahr, upload, nur, onBeleg, gewaehlt, onWaehlen, sort, onSort }) {
   const kopf = { sort, onSort }
   // Spalten vor dem Betrag (Ankreuzfeld nur am Bildschirm)
-  const breit = 7 + (onWaehlen ? 1 : 0)
+  const breit = 8 + (onWaehlen ? 1 : 0)
   return (
     <div className="steuer-blatt">
       <header>
@@ -74,10 +74,10 @@ function Blatt({ a, jahr, upload, nur, onBeleg, gewaehlt, onWaehlen, sort, onSor
       <h3>Belege</h3>
       {a.belege.length === 0 ? <p className="fussnote">Keine Belege in diesem Zeitraum.</p> : (
         <table className="belege">
-          <colgroup>{onWaehlen && <col className="c-wahl" />}<col className="c-ref" /><col className="c-datum" /><col /><col /><col /><col /><col className="c-stb" /><col className="c-betrag" /></colgroup>
+          <colgroup>{onWaehlen && <col className="c-wahl" />}<col className="c-ref" /><col className="c-datum" /><col className="c-seiten" /><col /><col /><col /><col /><col className="c-stb" /><col className="c-betrag" /></colgroup>
           <thead><tr>{onWaehlen && <th />}
-            <SortKopf spalte="referenz" {...kopf}>Referenz</SortKopf><SortKopf spalte="datum" {...kopf}>Datum</SortKopf>
-            <SortKopf spalte="aussteller" {...kopf}>Aus­steller</SortKopf><SortKopf spalte="hashtags" {...kopf}>Hashtags</SortKopf>
+            <SortKopf spalte="referenz" {...kopf}>Referenz</SortKopf><SortKopf spalte="datum" {...kopf}>Datum</SortKopf><SortKopf spalte="seiten" className="zahl" title="Seiten" {...kopf}>S.</SortKopf>
+            <SortKopf spalte="aussteller" {...kopf}>Aus­steller</SortKopf><SortKopf spalte="hashtags" {...kopf}>Hash­tags</SortKopf>
             <SortKopf spalte="kommentar" colSpan="2" {...kopf}>Kommentar</SortKopf><SortKopf spalte="upload" {...kopf}>Upload</SortKopf>
             <SortKopf spalte="betrag" className="zahl" {...kopf}>Betrag</SortKopf></tr></thead>
           {a.abschnitte.map((s) => (
@@ -86,7 +86,7 @@ function Blatt({ a, jahr, upload, nur, onBeleg, gewaehlt, onWaehlen, sort, onSor
               {s.zeilen.map((r) => (
                 <tr key={r.id} className={onBeleg ? 'klickbar' : ''} onClick={onBeleg && (() => onBeleg(r.id))}>
                   {onWaehlen && <td className="wahl" onClick={(e) => e.stopPropagation()}><label><input type="checkbox" className="kasten" checked={gewaehlt.has(r.id)} onChange={() => onWaehlen(r.id)} aria-label={`${referenz(r)} auswählen`} /></label></td>}
-                  <td className="fest">{referenz(r)}</td><td className="fest">{kurz(r.datum)}</td><td>{r.aussteller}</td>
+                  <td className="fest">{referenz(r)}</td><td className="fest">{kurz(r.datum)}</td><td className="zahl">{r.seiten || ''}</td><td>{r.aussteller}</td>
                   <td>{r.hashtags.map((t) => `#${t}`).join(' ')}</td>
                   <td className="kommentar" colSpan="2">{r.kommentar}</td>
                   <td className="fest">{r.stbDatum ? kurz(r.stbDatum) : '–'}</td>
@@ -104,7 +104,7 @@ function Blatt({ a, jahr, upload, nur, onBeleg, gewaehlt, onWaehlen, sort, onSor
 }
 
 export default function Steuer() {
-  const { rechnungen, setRechnungen, tagsVon, settings, setSettings, kategorieVon, kommentarVon } = useData()
+  const { rechnungen, setRechnungen, tagsVon, settings, setSettings, kategorieVon, kommentarVon, seitenVon } = useData()
   const tags = useMemo(() => alleTags(rechnungen, tagsVon).map((t) => t.name), [rechnungen, tagsVon])
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
   const [jahr, setJahr] = useState(() => jahre[0] || '')
@@ -122,7 +122,8 @@ export default function Steuer() {
   const gespeichert = settings.steuerTags || []
   const wahl = tags.filter((t) => gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()))
   const waehlen = (neu) => setSettings({ ...settings, steuerTags: neu })
-  const voll = steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon, kommentarVon)
+  // Seitenzahl mitgeben (für Tabelle, Ausdruck, CSV und Inventarliste)
+  const voll = steuerAufstellung(rechnungen.map((r) => ({ ...r, seiten: seitenVon(r) })), tagsVon, wahl, jahr, kategorieVon, kommentarVon)
   const werte = (feld) => [...new Set(voll.belege.map((r) => r[feld]))].sort((x, y) => x.localeCompare(y, 'de'))
   const stellerListe = werte('aussteller'), kategorieListe = werte('kategorie')
   // eine Auswahl, die es z. B. nach Jahreswechsel nicht mehr gibt, gilt nicht

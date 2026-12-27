@@ -41,6 +41,9 @@ export function Ava({ name, status }) {
   return <span className="ava" style={{ background: farbe(name) }}>{(name || '?')[0].toUpperCase()}</span>
 }
 
+// „1 Seite“ / „3 Seiten“; leer, solange unbekannt
+export const seitenText = (n) => (n ? `${n} ${n === 1 ? 'Seite' : 'Seiten'}` : '')
+
 export const fmtDatum = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '–')
 export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
 

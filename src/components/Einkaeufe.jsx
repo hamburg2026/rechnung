@@ -2,7 +2,7 @@ import { Fragment, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
 import { produktSchluessel, positionsPruefung } from '../erkennung'
 import { useAktionen } from '../aktionen'
-import { Stat, Empty, Field, fmtBetrag, fmtDatum, useTop5, hatTag, TagFilter, TagTabelle, ZeitraumWahl, imZeitraum } from './ui'
+import { Stat, Empty, Field, fmtBetrag, fmtDatum, useTop5, hatTag, TagFilter, TagTabelle, ZeitraumWahl, imZeitraum, seitenText } from './ui'
 import { alleTags } from './Tags'
 import Detail from './Detail'
 
@@ -21,7 +21,7 @@ function csv(zeilen) {
 }
 
 export default function Einkaeufe({ params = {}, onNavigate }) {
-  const { rechnungen, regeln, tagsVon } = useData()
+  const { rechnungen, regeln, tagsVon, seitenVon } = useData()
   const [wahl, setWahl] = useState([])
   const { teilweiseGelesen, vollstaendigLesen } = useAktionen()
   const [lesen, setLesen] = useState(null)
@@ -124,7 +124,7 @@ export default function Einkaeufe({ params = {}, onNavigate }) {
             <thead><tr><th>Rechnung</th><th className="zahl">Positionen</th><th className="zahl">Gesamtbetrag</th><th className="zahl">Differenz</th></tr></thead>
             <tbody>{topAbw.map(({ r, p }) => (
               <tr key={r.id} className="produkt-zeile" onClick={() => setOffen(r.id)}>
-                <td>{fmtDatum(r.datum)} · {r.aussteller || r.dateiname}<div className="small muted">{r.positionen.length} Positionen · {r.seiten || '?'} Seite(n)</div></td>
+                <td>{fmtDatum(r.datum)} · {r.aussteller || r.dateiname}<div className="small muted">{r.positionen.length} Positionen · {seitenText(seitenVon(r))}</div></td>
                 <td className="zahl">{fmtBetrag(p.summe)}</td><td className="zahl">{fmtBetrag(r.betrag)}</td><td className="zahl"><strong>{fmtBetrag(p.differenz)}</strong></td>
               </tr>))}</tbody>
           </table>
