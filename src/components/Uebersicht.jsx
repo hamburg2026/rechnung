@@ -94,11 +94,12 @@ export default function Uebersicht({ onNavigate }) {
             return (
               <button key={r.id} className="zeile" onClick={() => setOffen(r.id)}>
                 <Ava name={r.aussteller} status={r.status} />
-                <span className="zeile-text">
-                  <strong className="ellipsis">{r.aussteller || r.dateiname}{r.status === 'pruefen' && <span className="badge badge-warn">zu prüfen</span>}</strong>
-                  <span className="small muted ellipsis">{r.dateiname}</span>
-                  {(kategorie || tags.length > 0) && <span className="zeile-merkmale">{kategorie && <span className="kategorie-chip">{kategorie}</span>}<TagChips tags={tags} klein /></span>}
-                  {kommentar && <span className="small zeile-kommentar">{kommentar}</span>}
+                <span className="zeile-kompakt">
+                  <strong className="ellipsis">{r.aussteller || r.dateiname}</strong>
+                  {r.status === 'pruefen' && <span className="badge badge-warn">zu prüfen</span>}
+                  {kategorie && <span className="kategorie-chip">{kategorie}</span>}
+                  <TagChips tags={tags} klein />
+                  {kommentar && <span className="small muted ellipsis zeile-kommentar" title={kommentar}>{kommentar}</span>}
                 </span>
                 <span className="zeile-datum">{fmtDatum(r.datum)}</span>
               </button>

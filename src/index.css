@@ -845,11 +845,14 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 .kategorie-liste button.weg { flex: none; color: #888; }
 .steuer-blatt tr.kat-kopf th { font-size: .8rem; text-align: left; }
 .steuer-blatt tr.zwischensumme td { font-weight: 600; }
-.steuer-blatt tr.mit-detail td { border-bottom-style: dotted; }
-.steuer-blatt tr.detailzeile td { font-style: italic; color: #444; border-top: 0; white-space: pre-line; }
-@media print { .print-view tr.kat-kopf, .print-view tr.mit-detail { break-after: avoid; } }
 .zeile.zweispaltig { grid-template-columns: minmax(0, 1fr) auto; }
-@media (max-width: 1100px) { .steuer .steuer-blatt .datei { display: none; } }
-.zeile-merkmale { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .15rem; }
 .kategorie-chip { font-size: .72rem; font-weight: 700; border: 1px solid var(--color-border); border-radius: 4px; padding: 0 .35rem; }
-.zeile-kommentar { font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
+.zeile-kompakt { display: flex; align-items: center; gap: .4rem; min-width: 0; flex-wrap: wrap; row-gap: .15rem; }
+.zeile-kompakt > strong { max-width: 100%; }
+.zeile-kompakt .tag-chips { margin: 0; }
+.zeile-kommentar { flex: 1 1 10rem; min-width: 0; }
+.steuer-blatt td.fest { white-space: nowrap; }
+.steuer-blatt td.kommentar { width: 100%; min-width: 7rem; }
+@media (max-width: 1100px) { .steuer .steuer-blatt .opt { display: none; } .steuer .steuer-blatt th, .steuer .steuer-blatt td { padding: .25rem .35rem; } }
+@media (max-width: 600px) { .steuer .steuer-blatt table { font-size: .66rem; } .steuer .steuer-blatt th, .steuer .steuer-blatt td { padding: .15rem .2rem; } .steuer .steuer-blatt td.kommentar { min-width: 0; overflow-wrap: anywhere; hyphens: auto; } .steuer .steuer-blatt td.fest + td.fest { font-size: .62rem; } }
+.steuer .steuer-blatt { overflow-x: auto; }
