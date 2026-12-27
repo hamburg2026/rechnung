@@ -53,7 +53,7 @@ const SPALTEN = {
   kommentar: (r) => r.kommentar, upload: (r) => r.stbDatum, betrag: (r) => r.betrag,
 }
 
-function Blatt({ a, jahr, upload, onBeleg, gewaehlt, onWaehlen, sort, onSort }) {
+function Blatt({ a, jahr, upload, nur, onBeleg, gewaehlt, onWaehlen, sort, onSort }) {
   const kopf = { sort, onSort }
   // Spalten vor dem Betrag (Ankreuzfeld nur am Bildschirm)
   const breit = 7 + (onWaehlen ? 1 : 0)
@@ -61,7 +61,7 @@ function Blatt({ a, jahr, upload, onBeleg, gewaehlt, onWaehlen, sort, onSort }) 
     <div className="steuer-blatt">
       <header>
         <h2>Aufstellung steuerrelevanter Belege</h2>
-        <p>{jahr ? `Veranlagungsjahr ${jahr} (nach Rechnungsdatum)` : 'Alle Jahre'}{upload === 'offen' ? ' · noch nicht hochgeladen' : upload === 'hoch' ? ' · bereits hochgeladen' : ''} · Stand {fmtDatum(new Date().toLocaleDateString('sv-SE'))}</p>
+        <p>{jahr ? `Veranlagungsjahr ${jahr} (nach Rechnungsdatum)` : 'Alle Jahre'}{upload === 'offen' ? ' · noch nicht hochgeladen' : upload === 'hoch' ? ' · bereits hochgeladen' : ''}{nur ? ` · nur ${nur}` : ''} · Stand {fmtDatum(new Date().toLocaleDateString('sv-SE'))}</p>
       </header>
 
       <h3>Zusammenstellung</h3>
@@ -109,6 +109,8 @@ export default function Steuer() {
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
   const [jahr, setJahr] = useState(() => jahre[0] || '')
   const [upload, setUpload] = useState('') // '' alle, 'offen' ohne Upload-Datum, 'hoch' mit
+  const [stellerWahl, setSteller] = useState('')
+  const [kategorieWahl, setKategorie] = useState('')
   const [sort, setSort] = useState(null) // { spalte, auf }; ohne Auswahl nach Datum
   const [detail, setDetail] = useState(null)
   const [busy, setBusy] = useState(null)
@@ -121,7 +123,14 @@ export default function Steuer() {
   const wahl = tags.filter((t) => gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()))
   const waehlen = (neu) => setSettings({ ...settings, steuerTags: neu })
   const voll = steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon, kommentarVon)
-  const gefiltert = upload ? { ...voll, ...zusammenfassen(voll.belege.filter((r) => !!r.stbDatum === (upload === 'hoch'))) } : voll
+  const werte = (feld) => [...new Set(voll.belege.map((r) => r[feld]))].sort((x, y) => x.localeCompare(y, 'de'))
+  const stellerListe = werte('aussteller'), kategorieListe = werte('kategorie')
+  // eine Auswahl, die es z. B. nach Jahreswechsel nicht mehr gibt, gilt nicht
+  const steller = stellerListe.includes(stellerWahl) ? stellerWahl : ''
+  const kategorie = kategorieListe.includes(kategorieWahl) ? kategorieWahl : ''
+  const passt = (r) => (!upload || !!r.stbDatum === (upload === 'hoch')) && (!steller || r.aussteller === steller) && (!kategorie || r.kategorie === kategorie)
+  const nur = [steller, kategorie].filter(Boolean).join(', ')
+  const gefiltert = upload || steller || kategorie ? { ...voll, ...zusammenfassen(voll.belege.filter(passt)) } : voll
   // Sortierung gilt je Kategorie und auch für Ausdruck, CSV und Inventarliste
   const a = sort ? { ...gefiltert, ...zusammenfassen(gefiltert.abschnitte.flatMap((x) => sortiere(x.zeilen, SPALTEN[sort.spalte], sort.auf))) } : gefiltert
   // Angekreuzte Belege: nur diese gehen in Export und Ausdruck; ohne Auswahl alle
@@ -164,6 +173,20 @@ export default function Steuer() {
             <option value="">Alle</option>
             <option value="offen">Noch nicht</option>
             <option value="hoch">Bereits hochgeladen</option>
+          </select>
+        </label>
+        <label>
+          Rechnungssteller
+          <select value={steller} onChange={(e) => setSteller(e.target.value)}>
+            <option value="">Alle</option>
+            {stellerListe.map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+        <label>
+          Steuerkategorie
+          <select value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
+            <option value="">Alle</option>
+            {kategorieListe.map((n) => <option key={n}>{n}</option>)}
           </select>
         </label>
         <div className="steuer-knoepfe">
@@ -212,8 +235,8 @@ export default function Steuer() {
 
       {wahl.length || voll.belege.length ? (
         <>
-          <Blatt a={a} jahr={jahr} upload={upload} onBeleg={setDetail} gewaehlt={ids} onWaehlen={waehleBeleg} sort={sort} onSort={setSort} />
-          {createPortal(<div className="print-view"><Blatt a={export_} jahr={jahr} upload={upload} sort={sort} /></div>, document.body)}
+          <Blatt a={a} jahr={jahr} upload={upload} nur={nur} onBeleg={setDetail} gewaehlt={ids} onWaehlen={waehleBeleg} sort={sort} onSort={setSort} />
+          {createPortal(<div className="print-view"><Blatt a={export_} jahr={jahr} upload={upload} nur={nur} sort={sort} /></div>, document.body)}
         </>
       ) : <p className="steuer-hinweis">Wähle oben einen Hashtag oder trage bei Rechnungen eine Steuerkategorie ein.</p>}
       {detail && <Detail id={detail} onClose={() => setDetail(null)} />}
