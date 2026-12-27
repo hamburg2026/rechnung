@@ -11,6 +11,8 @@ import { steuerAufstellung, referenz, zusammenfassen, imBereich } from '../steue
 import { fmtBetrag, fmtDatum, TagFilter } from './ui'
 import Detail from './Detail'
 import DatumFeld from './DatumFeld'
+import SortKopf from './SortKopf'
+import { sortiere } from '../sortieren'
 
 function csvHerunterladen(belege, jahr) {
   const feld = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
@@ -45,7 +47,14 @@ async function paketHerunterladen(belege, jahr, hashtags, melde) {
 // kurzes Datum, damit die Belegzeile schmal bleibt
 const kurz = (d) => fmtDatum(d).replace(/\.\d\d(?=\d\d$)/, '.')
 
-function Blatt({ a, jahr, upload, onBeleg, gewaehlt, onWaehlen }) {
+// Werte je Spalte zum Sortieren (innerhalb der Steuerkategorie)
+const SPALTEN = {
+  referenz: (r) => referenz(r), datum: (r) => r.datum, aussteller: (r) => r.aussteller, hashtags: (r) => r.hashtags.join(' '),
+  kommentar: (r) => r.kommentar, upload: (r) => r.stbDatum, betrag: (r) => r.betrag,
+}
+
+function Blatt({ a, jahr, upload, onBeleg, gewaehlt, onWaehlen, sort, onSort }) {
+  const kopf = { sort, onSort }
   // Spalten vor dem Betrag (Ankreuzfeld nur am Bildschirm)
   const breit = 7 + (onWaehlen ? 1 : 0)
   return (
@@ -66,7 +75,11 @@ function Blatt({ a, jahr, upload, onBeleg, gewaehlt, onWaehlen }) {
       {a.belege.length === 0 ? <p className="fussnote">Keine Belege in diesem Zeitraum.</p> : (
         <table className="belege">
           <colgroup>{onWaehlen && <col className="c-wahl" />}<col className="c-ref" /><col className="c-datum" /><col /><col /><col /><col /><col className="c-stb" /><col className="c-betrag" /></colgroup>
-          <thead><tr>{onWaehlen && <th />}<th>Referenz</th><th>Datum</th><th>Aus­steller</th><th>Hashtags</th><th colSpan="2">Kommentar</th><th>Upload</th><th className="zahl">Betrag</th></tr></thead>
+          <thead><tr>{onWaehlen && <th />}
+            <SortKopf spalte="referenz" {...kopf}>Referenz</SortKopf><SortKopf spalte="datum" {...kopf}>Datum</SortKopf>
+            <SortKopf spalte="aussteller" {...kopf}>Aus­steller</SortKopf><SortKopf spalte="hashtags" {...kopf}>Hashtags</SortKopf>
+            <SortKopf spalte="kommentar" colSpan="2" {...kopf}>Kommentar</SortKopf><SortKopf spalte="upload" {...kopf}>Upload</SortKopf>
+            <SortKopf spalte="betrag" className="zahl" {...kopf}>Betrag</SortKopf></tr></thead>
           {a.abschnitte.map((s) => (
             <tbody key={s.name}>
               <tr className="kat-kopf"><th colSpan={breit}>{s.name}</th><th /></tr>
@@ -96,6 +109,7 @@ export default function Steuer() {
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
   const [jahr, setJahr] = useState(() => jahre[0] || '')
   const [upload, setUpload] = useState('') // '' alle, 'offen' ohne Upload-Datum, 'hoch' mit
+  const [sort, setSort] = useState(null) // { spalte, auf }; ohne Auswahl nach Datum
   const [detail, setDetail] = useState(null)
   const [busy, setBusy] = useState(null)
   const [meldung, setMeldung] = useState(null)
@@ -107,7 +121,9 @@ export default function Steuer() {
   const wahl = tags.filter((t) => gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()))
   const waehlen = (neu) => setSettings({ ...settings, steuerTags: neu })
   const voll = steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon, kommentarVon)
-  const a = upload ? { ...voll, ...zusammenfassen(voll.belege.filter((r) => !!r.stbDatum === (upload === 'hoch'))) } : voll
+  const gefiltert = upload ? { ...voll, ...zusammenfassen(voll.belege.filter((r) => !!r.stbDatum === (upload === 'hoch'))) } : voll
+  // Sortierung gilt je Kategorie und auch für Ausdruck, CSV und Inventarliste
+  const a = sort ? { ...gefiltert, ...zusammenfassen(gefiltert.abschnitte.flatMap((x) => sortiere(x.zeilen, SPALTEN[sort.spalte], sort.auf))) } : gefiltert
   // Angekreuzte Belege: nur diese gehen in Export und Ausdruck; ohne Auswahl alle
   const ausgewaehlt = a.belege.filter((r) => ids.has(r.id))
   const export_ = ausgewaehlt.length ? { ...a, ...zusammenfassen(ausgewaehlt) } : a
@@ -196,8 +212,8 @@ export default function Steuer() {
 
       {wahl.length || voll.belege.length ? (
         <>
-          <Blatt a={a} jahr={jahr} upload={upload} onBeleg={setDetail} gewaehlt={ids} onWaehlen={waehleBeleg} />
-          {createPortal(<div className="print-view"><Blatt a={export_} jahr={jahr} upload={upload} /></div>, document.body)}
+          <Blatt a={a} jahr={jahr} upload={upload} onBeleg={setDetail} gewaehlt={ids} onWaehlen={waehleBeleg} sort={sort} onSort={setSort} />
+          {createPortal(<div className="print-view"><Blatt a={export_} jahr={jahr} upload={upload} sort={sort} /></div>, document.body)}
         </>
       ) : <p className="steuer-hinweis">Wähle oben einen Hashtag oder trage bei Rechnungen eine Steuerkategorie ein.</p>}
       {detail && <Detail id={detail} onClose={() => setDetail(null)} />}

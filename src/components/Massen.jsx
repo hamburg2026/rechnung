@@ -5,6 +5,8 @@ import { aenderung } from '../massen'
 import { fmtBetrag, fmtDatum } from './ui'
 import KategorieWahl from './KategorieWahl'
 import Detail from './Detail'
+import SortKopf from './SortKopf'
+import { sortiere } from '../sortieren'
 
 const ARTEN = { kategorie: 'Steuerkategorie setzen', tagDazu: 'Hashtag hinzufügen', tagWeg: 'Hashtag entfernen', kommentar: 'Kommentar setzen' }
 const OHNE = '—' // Filter „ohne Steuerkategorie“
@@ -18,6 +20,7 @@ export default function Massen() {
   const [rueck, setRueck] = useState(null) // Stand vor der letzten Änderung
   const [meldung, setMeldung] = useState(null)
   const [detail, setDetail] = useState(null)
+  const [sort, setSort] = useState({ spalte: 'datum', auf: false })
 
   const sortiert = useMemo(() => rechnungen.filter((r) => r.status === 'sortiert'), [rechnungen])
   const jahre = useMemo(() => [...new Set(sortiert.map((r) => r.datum.slice(0, 4)))].sort().reverse(), [sortiert])
@@ -26,12 +29,17 @@ export default function Massen() {
   const kategorien = useMemo(() => [...new Set(sortiert.map(kategorieVon).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [sortiert, kategorieVon])
 
   const q = filter.suche.trim().toLowerCase()
-  const liste = sortiert.filter((r) => (!filter.jahr || r.datum.startsWith(filter.jahr))
+  const spalten = {
+    datum: (r) => r.datum, aussteller: (r) => r.aussteller, betrag: (r) => r.betrag,
+    kategorie: kategorieVon, hashtags: (r) => tagsVon(r).join(' '), kommentar: kommentarVon,
+  }
+  const kopf = { sort, onSort: setSort }
+  const treffer = sortiert.filter((r) => (!filter.jahr || r.datum.startsWith(filter.jahr))
     && (!filter.steller || r.aussteller === filter.steller)
     && (!filter.tag || tagsVon(r).some((t) => t.toLowerCase() === filter.tag.toLowerCase()))
     && (!filter.kategorie || (filter.kategorie === OHNE ? !kategorieVon(r) : kategorieVon(r) === filter.kategorie))
     && (!q || `${r.aussteller} ${r.dateiname} ${kommentarVon(r)}`.toLowerCase().includes(q)))
-    .sort((a, b) => b.datum.localeCompare(a.datum))
+  const liste = sortiere(treffer, spalten[sort.spalte], sort.auf)
   // geändert wird nur, was angekreuzt UND zu sehen ist
   const gewaehlt = liste.filter((r) => ids.has(r.id))
   const alle = liste.length > 0 && gewaehlt.length === liste.length
@@ -90,7 +98,9 @@ export default function Massen() {
         <table className="massen-tabelle">
           <thead><tr>
             <th className="wahl"><input type="checkbox" className="kasten" checked={alle} onChange={() => setIds(alle ? new Set() : new Set(liste.map((r) => r.id)))} aria-label="Alle ankreuzen" /></th>
-            <th>Datum</th><th>Rechnungssteller</th><th className="zahl">Betrag</th><th>Steuerkategorie</th><th>Hashtags</th><th>Kommentar</th>
+            <SortKopf spalte="datum" {...kopf}>Datum</SortKopf><SortKopf spalte="aussteller" {...kopf}>Rechnungssteller</SortKopf>
+            <SortKopf spalte="betrag" className="zahl" {...kopf}>Betrag</SortKopf><SortKopf spalte="kategorie" {...kopf}>Steuerkategorie</SortKopf>
+            <SortKopf spalte="hashtags" {...kopf}>Hashtags</SortKopf><SortKopf spalte="kommentar" {...kopf}>Kommentar</SortKopf>
           </tr></thead>
           <tbody>
             {liste.map((r) => (

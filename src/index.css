@@ -894,3 +894,5 @@ input[type="checkbox"].kasten:checked::after { content: '✓'; color: #fff; font
 .massen .steuer-leiste strong, .massen .steuer-leiste label, .massen-wert { color: #1a1a1a; }
 .scan-option { display: flex; gap: .5rem; align-items: flex-start; margin-top: .75rem; }
 .scan-option span { display: flex; flex-direction: column; }
+.steuer-blatt button.sort-kopf { display: inline; background: none; border: 0; border-radius: 0; margin: 0; padding: 0; min-height: 0; font: inherit; color: inherit; text-align: inherit; cursor: pointer; hyphens: manual; }
+.steuer-blatt button.sort-kopf:hover { background: none; }
