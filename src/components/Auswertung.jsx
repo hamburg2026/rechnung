@@ -133,9 +133,6 @@ export default function Auswertung({ onNavigate }) {
             </select>
           </Field>
           <Field label="Zeitraum"><ZeitraumWahl wert={jahr} jahre={jahre} onChange={setJahr} /></Field>
-          <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csvHerunterladen([...auswahl].sort((x, y) => x.datum.localeCompare(y.datum)), tagsVon, kategorieVon, kommentarVon)}>⬇︎ Als CSV (Excel/Numbers)</button>
-        </div>
-        <div className="filterzeile">
           <Field label="Steuerkategorie">
             <select value={mehr.kategorie} onChange={setze('kategorie')}>
               <option value="">Alle</option><option value={OHNE}>ohne</option>{kategorien.map((k) => <option key={k}>{k}</option>)}
@@ -146,10 +143,11 @@ export default function Auswertung({ onNavigate }) {
               <option value="">Alle</option><option value="offen">Noch nicht</option><option value="hoch">Bereits</option>
             </select>
           </Field>
-          <Field label="Betrag von"><input className="betrag-filter" inputMode="decimal" value={mehr.von} onChange={setze('von')} placeholder="€" /></Field>
-          <Field label="bis"><input className="betrag-filter" inputMode="decimal" value={mehr.bis} onChange={setze('bis')} placeholder="€" /></Field>
+          <Field label="Betrag von"><input inputMode="decimal" value={mehr.von} onChange={setze('von')} placeholder="€" /></Field>
+          <Field label="bis"><input inputMode="decimal" value={mehr.bis} onChange={setze('bis')} placeholder="€" /></Field>
           <Field label="Suchen"><input type="search" value={mehr.suche} onChange={setze('suche')} placeholder="Name, Datei, Kommentar" /></Field>
           {gefiltert && <button className="btn-secondary" onClick={() => setMehr(LEER)}>Filter zurücksetzen</button>}
+          <button className="btn-secondary" onClick={() => csvHerunterladen([...auswahl].sort((x, y) => x.datum.localeCompare(y.datum)), tagsVon, kategorieVon, kommentarVon)}>⬇︎ Als CSV (Excel/Numbers)</button>
         </div>
         <TagFilter tags={tags} wahl={wahl} onChange={setWahl} />
         <div className="dashboard-grid">

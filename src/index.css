@@ -900,4 +900,56 @@ input[type="checkbox"].kasten:checked::after { content: '✓'; color: #fff; font
 .massen .steuer-leiste select { max-width: none; }
 .steuer-blatt .c-seiten { width: 1.7rem; }
 .steuer-blatt table.belege th { overflow: hidden; }
-.filterzeile input.betrag-filter { width: 6.5rem; }
+
+/* ── Einheitliche Masken: eine Feldhöhe, eine Schriftgröße, gleiche Spaltenbreiten ── */
+:root { --feld-h: 2.5rem; --feld-fs: .9rem; --label-fs: .8rem; }
+/* iPhone: unter 16px zoomt Safari beim Antippen eines Feldes */
+@media (max-width: 600px) { :root { --feld-fs: 1rem; } }
+
+.content-area input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]),
+.content-area select {
+  height: var(--feld-h); font-size: var(--feld-fs); line-height: 1.2; padding-top: 0; padding-bottom: 0; min-width: 0;
+}
+.content-area textarea { font-size: var(--feld-fs); }
+.content-area button:where(:not([class])),
+.content-area button.btn-secondary,
+.content-area .steuer-knoepfe button,
+.content-area button.tag-wahl-knopf { min-height: var(--feld-h); font-size: var(--feld-fs); padding-top: 0; padding-bottom: 0; }
+.content-area .seg-mini button, .content-area .kategorie-liste button { min-height: 0; }
+.content-area .field-label,
+.content-area .steuer-leiste label,
+.content-area .massen-wert { font-size: var(--label-fs); }
+.content-area .steuer-leiste > strong { font-size: .9rem; }
+.content-area .stb-reihe label.haken, .content-area .check-row { font-size: var(--feld-fs); }
+
+.content-area .filterzeile,
+.content-area .steuer-leiste:not(.stb):not(.aktion) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem .75rem; align-items: end;
+}
+.content-area .filterzeile > button { justify-self: start; margin-left: 0 !important; }
+.content-area .filterzeile select, .content-area .filterzeile input,
+.content-area .steuer-leiste:not(.stb):not(.aktion) select,
+.content-area .steuer-leiste:not(.stb):not(.aktion) input:not([type="checkbox"]) { width: 100%; max-width: none; }
+.content-area .steuer-leiste > .steuer-knoepfe, .content-area .steuer-leiste > .tag-wahl { grid-column: 1 / -1; }
+.content-area .zeitraum-wahl { flex-wrap: nowrap; }
+.content-area .zeitraum-wahl select { flex: 1; }
+/* „Von – bis“ braucht zwei Spalten */
+.content-area .filterzeile > .field:has(.zeitraum-wahl select + span) { grid-column: span 2; }
+.content-area .stb-reihe select, .content-area .datum-feld { width: 12rem; }
+.content-area .datum-feld { height: var(--feld-h); }
+.content-area .datum-feld input[type="date"] { height: 100%; }
+.content-area .massen .steuer-leiste select, .content-area .massen .steuer-leiste input:not([type="checkbox"]) { height: var(--feld-h); }
+/* Zwischenüberschriften im Beleg so groß wie Feldbeschriftungen, Textfelder gleich hoch */
+.detail .subhead { font-size: var(--label-fs); font-weight: 600; color: var(--color-text-muted); margin: .9rem 0 .3rem; }
+.content-area textarea { height: auto; }
+@media (max-width: 600px) {
+  .content-area .filterzeile > .field:has(.zeitraum-wahl), .content-area .filterzeile > button { grid-column: 1 / -1; justify-self: stretch; }
+  .content-area .filterzeile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.content-area .tags { min-height: var(--feld-h); padding: .15rem .35rem; }
+.content-area .tags input { height: 2rem; border: 0; }
+@media (max-width: 600px) {
+  .content-area .zeitraum-wahl { flex-wrap: wrap; }
+  .content-area .zeitraum-wahl select:first-child { flex-basis: 100%; }
+  .content-area .filterzeile > .field:first-child { grid-column: 1 / -1; }
+}
