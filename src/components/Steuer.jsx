@@ -42,7 +42,6 @@ async function paketHerunterladen(belege, jahr, hashtags, melde) {
 }
 
 function Blatt({ a, jahr, onBeleg }) {
-  const tagSpalte = a.belege.some((r) => r.hashtags.length)
   return (
     <div className="steuer-blatt">
       <header>
@@ -60,22 +59,23 @@ function Blatt({ a, jahr, onBeleg }) {
       <h3>Belege</h3>
       {a.belege.length === 0 ? <p className="fussnote">Keine Belege in diesem Zeitraum.</p> : (
         <table className="belege">
-          <thead><tr><th>Referenz</th><th>Datum</th><th>Rechnungssteller</th><th>Kommentar</th>{tagSpalte && <th className="opt">Hashtags</th>}<th className="zahl">Betrag</th></tr></thead>
+          <colgroup><col className="c-beleg" /><col className="c-viertel" /><col className="c-viertel" /><col className="c-haelfte" /><col className="c-betrag" /></colgroup>
+          <thead><tr><th>Beleg</th><th>Rechnungs­steller</th><th>Hashtags</th><th>Kommentar</th><th className="zahl">Betrag</th></tr></thead>
           {a.abschnitte.map((s) => (
             <tbody key={s.name}>
-              <tr className="kat-kopf"><th colSpan="4">{s.name}</th>{tagSpalte && <th className="opt" />}<th /></tr>
+              <tr className="kat-kopf"><th colSpan="4">{s.name}</th><th /></tr>
               {s.zeilen.map((r) => (
                 <tr key={r.id} className={onBeleg ? 'klickbar' : ''} onClick={onBeleg && (() => onBeleg(r.id))}>
-                  <td className="fest">{referenz(r)}</td><td className="fest">{fmtDatum(r.datum)}</td><td>{r.aussteller}</td>
+                  <td className="fest">{referenz(r)}<br />{fmtDatum(r.datum)}</td><td>{r.aussteller}</td>
+                  <td>{r.hashtags.map((t) => `#${t}`).join(' ')}</td>
                   <td className="kommentar">{r.kommentar}</td>
-                  {tagSpalte && <td className="opt">{r.hashtags.map((t) => `#${t}`).join(' ')}</td>}
                   <td className="zahl">{r.betrag == null ? 'fehlt' : fmtBetrag(r.betrag)}</td>
                 </tr>
               ))}
-              <tr className="zwischensumme"><td colSpan="4">Summe {s.name}</td>{tagSpalte && <td className="opt" />}<td className="zahl">{fmtBetrag(s.summe)}</td></tr>
+              <tr className="zwischensumme"><td colSpan="4">Summe {s.name}</td><td className="zahl">{fmtBetrag(s.summe)}</td></tr>
             </tbody>
           ))}
-          <tfoot><tr><td colSpan="4">Gesamt</td>{tagSpalte && <td className="opt" />}<td className="zahl">{fmtBetrag(a.summe)}</td></tr></tfoot>
+          <tfoot><tr><td colSpan="4">Gesamt</td><td className="zahl">{fmtBetrag(a.summe)}</td></tr></tfoot>
         </table>
       )}
     </div>

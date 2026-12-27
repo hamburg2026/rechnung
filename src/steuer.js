@@ -12,7 +12,7 @@ export function steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon 
   const treffer = rechnungen.filter((r) => (gewaehlt.size ? tagsVon(r).some((t) => gewaehlt.has(klein(t))) : kategorieVon(r)))
   const rang = (k) => (k === OHNE ? 1 : 0)
   const belege = treffer.filter((r) => r.status === 'sortiert' && (!jahr || r.datum.startsWith(jahr)))
-    .map((r) => ({ ...r, kategorie: kategorieVon(r) || OHNE, kommentar: kommentarVon(r), hashtags: tagsVon(r).filter((t) => gewaehlt.has(klein(t))) }))
+    .map((r) => ({ ...r, kategorie: kategorieVon(r) || OHNE, kommentar: kommentarVon(r), hashtags: tagsVon(r) }))
     .sort((a, b) => rang(a.kategorie) - rang(b.kategorie) || a.kategorie.localeCompare(b.kategorie, 'de') || a.datum.localeCompare(b.datum) || a.aussteller.localeCompare(b.aussteller, 'de'))
     .map((r, i) => ({ ...r, nr: i + 1 }))
   const abschnitte = [...new Set(belege.map((r) => r.kategorie))].map((name) => {
