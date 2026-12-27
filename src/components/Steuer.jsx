@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { zipSync } from 'fflate'
 import { pdfLaden } from '../db'
@@ -13,9 +13,9 @@ import Detail from './Detail'
 
 function csvHerunterladen(belege, jahr) {
   const feld = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-  const zeilen = [['Referenz', 'Rechnungsdatum', 'Rechnungssteller', 'Betrag (EUR)', 'Hashtags', 'Datei'].join(';')]
+  const zeilen = [['Referenz', 'Steuerkategorie', 'Rechnungsdatum', 'Rechnungssteller', 'Betrag (EUR)', 'Hashtags', 'Datei', 'Kommentar'].join(';')]
   for (const r of belege) {
-    zeilen.push([referenz(r), fmtDatum(r.datum), r.aussteller, r.betrag == null ? '' : r.betrag.toFixed(2).replace('.', ','), r.hashtags.join(', '), ablageName(r)].map(feld).join(';'))
+    zeilen.push([referenz(r), r.kategorie, fmtDatum(r.datum), r.aussteller, r.betrag == null ? '' : r.betrag.toFixed(2).replace('.', ','), r.hashtags.join(', '), ablageName(r), r.kommentar].map(feld).join(';'))
   }
   const url = URL.createObjectURL(new Blob(['\uFEFF' + zeilen.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a'); a.href = url; a.download = `Steuerbelege-${jahr || 'alle-Jahre'}.csv`; a.click()
@@ -51,24 +51,32 @@ function Blatt({ a, jahr, onBeleg }) {
 
       <h3>Zusammenstellung</h3>
       <table>
-        <thead><tr><th>Hashtag</th><th className="zahl">Belege</th><th className="zahl">Summe</th></tr></thead>
-        <tbody>{a.abschnitte.map((s) => <tr key={s.name}><td>#{s.name}</td><td className="zahl">{s.zeilen.length}</td><td className="zahl">{fmtBetrag(s.summe)}</td></tr>)}</tbody>
+        <thead><tr><th>Steuerkategorie</th><th className="zahl">Belege</th><th className="zahl">Summe</th></tr></thead>
+        <tbody>{a.abschnitte.map((s) => <tr key={s.name}><td>{s.name}</td><td className="zahl">{s.zeilen.length}</td><td className="zahl">{fmtBetrag(s.summe)}</td></tr>)}</tbody>
         <tfoot><tr><td>Gesamt</td><td className="zahl">{a.belege.length}</td><td className="zahl">{fmtBetrag(a.summe)}</td></tr></tfoot>
       </table>
-      {a.mehrfach > 0 && <p className="fussnote">{a.mehrfach === 1 ? 'Ein Beleg trägt' : `${a.mehrfach} Belege tragen`} mehrere der gewählten Hashtags und zählt bei jedem davon mit, in „Gesamt“ aber nur einmal.</p>}
 
       <h3>Belege</h3>
       {a.belege.length === 0 ? <p className="fussnote">Keine Belege in diesem Zeitraum.</p> : (
         <table className="belege">
-          <thead><tr><th>Referenz</th><th>Datum</th><th>Rechnungssteller</th><th className="opt">Hashtags</th><th className="opt">Datei</th><th className="zahl">Betrag</th></tr></thead>
-          <tbody>{a.belege.map((r) => (
-            <tr key={r.id} className={onBeleg ? 'klickbar' : ''} onClick={onBeleg && (() => onBeleg(r.id))}>
-              <td style={{ whiteSpace: 'nowrap' }}>{referenz(r)}</td><td>{fmtDatum(r.datum)}</td><td>{r.aussteller}</td>
-              <td className="opt">{r.hashtags.map((t) => `#${t}`).join(' ')}</td><td className="opt">{ablageName(r)}</td>
-              <td className="zahl">{r.betrag == null ? 'fehlt' : fmtBetrag(r.betrag)}</td>
-            </tr>
-          ))}</tbody>
-          <tfoot><tr><td colSpan="3">Gesamt</td><td className="opt" /><td className="opt" /><td className="zahl">{fmtBetrag(a.summe)}</td></tr></tfoot>
+          <thead><tr><th>Referenz</th><th>Datum</th><th>Rechnungssteller</th><th className="opt">Hashtags</th><th className="opt datei">Datei</th><th className="zahl">Betrag</th></tr></thead>
+          {a.abschnitte.map((s) => (
+            <tbody key={s.name}>
+              <tr className="kat-kopf"><th colSpan="3">{s.name}</th><th className="opt" /><th className="opt datei" /><th /></tr>
+              {s.zeilen.map((r) => (
+                <Fragment key={r.id}>
+                  <tr className={`${onBeleg ? 'klickbar' : ''}${r.kommentar ? ' mit-detail' : ''}`} onClick={onBeleg && (() => onBeleg(r.id))}>
+                    <td style={{ whiteSpace: 'nowrap' }}>{referenz(r)}</td><td>{fmtDatum(r.datum)}</td><td>{r.aussteller}</td>
+                    <td className="opt">{r.hashtags.map((t) => `#${t}`).join(' ')}</td><td className="opt datei">{ablageName(r)}</td>
+                    <td className="zahl">{r.betrag == null ? 'fehlt' : fmtBetrag(r.betrag)}</td>
+                  </tr>
+                  {r.kommentar && <tr className="detailzeile"><td /><td colSpan="2">{r.kommentar}</td><td className="opt" /><td className="opt datei" /><td /></tr>}
+                </Fragment>
+              ))}
+              <tr className="zwischensumme"><td colSpan="3">Summe {s.name}</td><td className="opt" /><td className="opt datei" /><td className="zahl">{fmtBetrag(s.summe)}</td></tr>
+            </tbody>
+          ))}
+          <tfoot><tr><td colSpan="3">Gesamt</td><td className="opt" /><td className="opt datei" /><td className="zahl">{fmtBetrag(a.summe)}</td></tr></tfoot>
         </table>
       )}
     </div>
@@ -76,7 +84,7 @@ function Blatt({ a, jahr, onBeleg }) {
 }
 
 export default function Steuer() {
-  const { rechnungen, tagsVon, settings, setSettings } = useData()
+  const { rechnungen, tagsVon, settings, setSettings, kategorieVon, kommentarVon } = useData()
   const tags = useMemo(() => alleTags(rechnungen, tagsVon).map((t) => t.name), [rechnungen, tagsVon])
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
   const [jahr, setJahr] = useState(() => jahre[0] || '')
@@ -88,7 +96,7 @@ export default function Steuer() {
   const gespeichert = settings.steuerTags
   const wahl = tags.filter((t) => (gespeichert ? gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()) : /steuer/i.test(t)))
   const waehlen = (neu) => setSettings({ ...settings, steuerTags: neu })
-  const a = steuerAufstellung(rechnungen, tagsVon, wahl, jahr)
+  const a = steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon, kommentarVon)
 
   async function paket() {
     setMeldung(null); setBusy('Bereite vor …')
@@ -119,16 +127,16 @@ export default function Steuer() {
       {(a.ohneBetrag > 0 || a.zuPruefen > 0) && (
         <p className="steuer-hinweis">
           {a.ohneBetrag > 0 && <>Bei {a.ohneBetrag} Beleg(en) fehlt der Betrag, die Summen sind entsprechend unvollständig. </>}
-          {a.zuPruefen > 0 && <>{a.zuPruefen} Rechnung(en) mit diesen Hashtags stehen noch unter „Zu prüfen“ und sind nicht enthalten.</>}
+          {a.zuPruefen > 0 && <>{a.zuPruefen} steuerrelevante Rechnung(en) stehen noch unter „Zu prüfen“ und sind nicht enthalten.</>}
         </p>
       )}
 
-      {wahl.length ? (
+      {wahl.length || a.belege.length ? (
         <>
           <Blatt a={a} jahr={jahr} onBeleg={setDetail} />
           {createPortal(<div className="print-view"><Blatt a={a} jahr={jahr} /></div>, document.body)}
         </>
-      ) : tags.length > 0 && <p className="steuer-hinweis">Wähle oben mindestens einen Hashtag.</p>}
+      ) : <p className="steuer-hinweis">Wähle oben einen Hashtag oder trage bei Rechnungen eine Steuerkategorie ein.</p>}
       {detail && <Detail id={detail} onClose={() => setDetail(null)} />}
     </div>
   )

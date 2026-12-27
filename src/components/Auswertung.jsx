@@ -4,6 +4,7 @@ import { useAktionen } from '../aktionen'
 import { alleTags } from './Tags'
 import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag, Ava, ZeitraumWahl, imZeitraum, zeitraumMonate, zeitraumName } from './ui'
 import Detail from './Detail'
+import ProdukteVerlauf from './ProdukteVerlauf'
 
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
@@ -217,6 +218,7 @@ export default function Auswertung({ onNavigate }) {
           <TagTabelle zeilen={a.tags} onWahl={(t) => onNavigate('rechnungen', { tag: t, jahr: einJahr, aussteller: steller || undefined })} />
         </div>
       )}
+      <ProdukteVerlauf rechnungen={auswahl} perioden={a.verlauf} onBeleg={setDetail} />
       {detail && <Detail id={detail} onClose={() => setDetail(null)} />}
     </div>
   )

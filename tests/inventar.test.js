@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { unzipSync, strFromU8 } from 'fflate'
 import { inventarDocx, belegName, beschreibungVon } from '../src/inventar.js'
 
-const r = { id: 'a', nr: 7, datum: '2026-03-01', aussteller: 'Müller & Sohn', betrag: 12.5, hashtags: ['Steuer'], beschreibung: 'Bürostuhl <schwarz>\nMontage' }
+const r = { id: 'a', nr: 7, datum: '2026-03-01', aussteller: 'Müller & Sohn', betrag: 12.5, hashtags: ['Steuer'], kategorie: 'Werbungskosten', kommentar: 'Bürostuhl <schwarz>\nMontage' }
 
 test('Inventarliste: Beschreibung, Belegname und gültiges XML', () => {
   assert.match(belegName(r), /^B2026-007_2026-03-01_/)

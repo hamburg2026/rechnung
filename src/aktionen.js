@@ -5,12 +5,19 @@ import { sha256, liesPdf, MAX_SEITEN_TEXT, MAX_SEITEN_OCR } from './pdf'
 import { erkenne, ausAblagePfad, findeBetrag, findePositionen, POS_REGELSTAND } from './erkennung'
 import { pdfSpeichern, pdfLaden } from './db'
 import { lsGet } from './lsGet'
+import { vorgaben } from './vorgaben'
 
 const istPdf = (buf) => { const b = new Uint8Array(buf, 0, Math.min(1024, buf.byteLength)); return new TextDecoder().decode(b).includes('%PDF') }
 
 export function useAktionen() {
-  const { regeln, setRechnungen, merkeText, aendern, texte } = useData()
+  const { regeln, setRechnungen, merkeText, aendern, texte, tagsVon } = useData()
   const regelnRef = useRef(regeln); regelnRef.current = regeln
+  // Tags, Steuerkategorie und Kommentar wie bei der Mehrzahl der früheren Belege
+  const mitVorgaben = useCallback((r) => {
+    if (r.status !== 'sortiert') return {}
+    const regel = regelnRef.current.find((x) => x.name.toLowerCase() === r.aussteller.toLowerCase())
+    return vorgaben(r, lsGet('rechnungen', []), regel, tagsVon)
+  }, [tagsVon])
 
   // dateien: [{ file, pfad? }] – pfad = Pfad innerhalb einer übernommenen Mac-Ablage
   const hinzufuegen = useCallback(async (dateien, melden) => {
@@ -62,7 +69,8 @@ export function useAktionen() {
         }
         await pdfSpeichern(id, buf)
         const r = { id, dateiname: file.name, groesse: buf.byteLength, hinzugefuegt: Date.now(), manuell: false, ...rec, textSeiten: rec.textSeiten }
-        setRechnungen((l) => (l.some((x) => x.id === id) ? l : [...l, r]))
+        const fertig = { ...r, ...mitVorgaben(r) }
+        setRechnungen((l) => (l.some((x) => x.id === id) ? l : [...l, fertig]))
         ergebnisse[i] = { ...zeile, status: r.status, info: r.status === 'sortiert' ? `${r.datum} · ${r.aussteller}` : r.hinweis, id }
       } catch (err) {
         ergebnisse[i] = { ...zeile, status: 'fehler', info: err.message || String(err) }
@@ -70,7 +78,7 @@ export function useAktionen() {
       melden?.(i, ergebnisse[i])
     }
     return ergebnisse
-  }, [setRechnungen, merkeText])
+  }, [setRechnungen, merkeText, mitVorgaben])
 
   // Alle Rechnungen in „Zu prüfen“ mit den aktuellen Regeln neu bewerten
   const erneutPruefen = useCallback(async (melden) => {
@@ -89,10 +97,10 @@ export function useAktionen() {
       if (e.status === 'sortiert') sortiert++
       const betragNeu = r.betragQuelle === 'manuell' ? {} : { betrag: e.betrag, betragQuelle: e.betragQuelle }
       const posNeu = e.positionen && !['manuell', 'entfernt'].includes(r.positionenQuelle) ? { positionen: e.positionen, positionenQuelle: e.positionenQuelle, positionenStand: POS_REGELSTAND } : {}
-      aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis, ...betragNeu, ...posNeu })
+      aendern(r.id, { datum: e.datum, aussteller: e.aussteller, status: e.status, hinweis: e.hinweis, ...betragNeu, ...posNeu, ...mitVorgaben({ ...r, aussteller: e.aussteller, status: e.status }) })
     }
     return { geprueft: offen.length, sortiert }
-  }, [texte, merkeText, aendern])
+  }, [texte, merkeText, aendern, mitVorgaben])
 
   // Beträge für ältere Rechnungen aus dem gespeicherten Text nachtragen (ohne Texterkennung)
   const betraegeNachtragen = useCallback(() => {

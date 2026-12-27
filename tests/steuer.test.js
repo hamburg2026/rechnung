@@ -1,20 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { steuerAufstellung } from '../src/steuer.js'
+import { vorgaben, kategorieMit } from '../src/vorgaben.js'
 import { encryptJSON, decryptJSON } from '../src/crypto.js'
 
 const r = (id, datum, betrag, tags, status = 'sortiert') => ({ id, datum, betrag, tags, status, aussteller: id })
 
-test('Steueraufstellung: Jahr, Abschnitte, Gesamt ohne Doppelzählung', () => {
+test('Steueraufstellung: nach Kategorie gruppiert, jeder Beleg einmal', () => {
   const a = steuerAufstellung([
-    r('a', '2026-03-01', 0.1, ['Haus', 'Spende']), r('b', '2026-01-01', 0.2, ['haus']),
-    r('c', '2025-01-01', 9, ['Haus']), r('d', '2026-02-01', null, ['Spende']),
+    r('a', '2026-03-01', 0.1, ['Haus']), r('b', '2026-01-01', 0.2, ['haus']),
+    r('c', '2025-01-01', 9, ['Haus']), r('d', '2026-02-01', null, []),
     r('e', '2026-02-01', 5, ['Haus'], 'pruefen'), r('f', '2026-02-01', 5, ['privat']),
-  ], (x) => x.tags, ['Haus', 'Spende'], '2026')
-  assert.deepEqual(a.belege.map((x) => [x.id, x.nr]), [['b', 1], ['d', 2], ['a', 3]])
-  assert.deepEqual(a.abschnitte.map((s) => s.summe), [0.3, 0.1])
+  ], (x) => x.tags, ['Haus'], '2026', (x) => ({ a: 'Spende', d: 'Handwerker' })[x.id] || '', (x) => (x.id === 'a' ? 'Kommentar' : ''))
+  assert.deepEqual(a.belege.map((x) => [x.id, x.nr, x.kategorie]), [['d', 1, 'Handwerker'], ['a', 2, 'Spende'], ['b', 3, 'Ohne Steuerkategorie']])
+  assert.deepEqual(a.abschnitte.map((s) => s.summe), [0, 0.1, 0.2])
   assert.equal(a.summe, 0.3)
-  assert.deepEqual([a.ohneBetrag, a.zuPruefen, a.mehrfach], [1, 1, 1])
+  assert.equal(a.belege[1].kommentar, 'Kommentar')
+  assert.deepEqual([a.ohneBetrag, a.zuPruefen], [1, 1])
+})
+
+test('Vorgaben: Mehrheit der früheren Belege, Rechnungssteller geht vor', () => {
+  const alt = (id, extra) => ({ id, status: 'sortiert', aussteller: 'Maler', ...extra })
+  const liste = [alt('1', { tags: ['Haus'], steuerkategorie: 'Handwerker' }), alt('2', { tags: ['Haus'], steuerkategorie: 'Handwerker' }), alt('3', {})]
+  const tagsVon = (x) => x.tags || []
+  const neu = alt('4', {})
+  assert.deepEqual(vorgaben(neu, liste, undefined, tagsVon), { tags: ['Haus'], steuerkategorie: 'Handwerker' })
+  assert.deepEqual(vorgaben(neu, liste, { steuerkategorie: 'Spende' }, tagsVon), { tags: ['Haus'] })
+  assert.deepEqual(vorgaben(neu, [...liste, alt('5', {})], undefined, tagsVon), {})
+  assert.equal(kategorieMit({ steuerkategorie: '' }, { steuerkategorie: 'Spende' }), '')
+  assert.equal(kategorieMit({}, { steuerkategorie: 'Spende' }), 'Spende')
 })
 
 test('Verschlüsselung komprimiert und liest auch alte Dateien', async () => {

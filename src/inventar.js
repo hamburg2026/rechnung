@@ -11,9 +11,8 @@ const xml = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u0
 
 export const belegName = (r) => `${referenz(r)}_${ablageName(r)}`
 
-// Eigene Beschreibung geht vor, sonst die erfassten Einzelpositionen; sonst bleibt das Feld zum Ausfüllen frei
+// Beschreibung = erfasste Einzelpositionen; der Kommentar steht in einer eigenen Detailzeile darunter
 export function beschreibungVon(r) {
-  if (r.beschreibung?.trim()) return r.beschreibung.trim().split('\n')
   return (r.positionen || []).map((p) => (p.menge && p.menge !== 1 ? `${String(p.menge).replace('.', ',')} × ` : '') + p.text)
 }
 
@@ -30,14 +29,20 @@ const zelle = (zeilen, i, opt = {}) =>
 const zeile = (zellen, opt = {}) =>
   `<w:tr><w:trPr><w:cantSplit/>${opt.kopf ? '<w:tblHeader/>' : ''}</w:trPr>${zellen.map((z, i) => zelle(z, i, opt)).join('')}</w:tr>`
 
+// Zeile über die ganze Tabellenbreite (Kategorie bzw. Kommentar)
+const breit = (text, { fett, grau } = {}) =>
+  `<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${BREITEN.reduce((a, b) => a + b)}" w:type="dxa"/><w:gridSpan w:val="${BREITEN.length}"/>${grau ? '<w:shd w:val="clear" w:color="auto" w:fill="F4F5F6"/>' : ''}</w:tcPr>${String(text).split('\n').map((z) => absatz(z, { stil: 'Zelle', fett })).join('')}</w:tc></w:tr>`
+
 export function inventarDocx(belege, { jahr, hashtags, fehlend = new Set(), stand = new Date() }) {
   const summe = belege.reduce((s, r) => s + Math.round((r.betrag || 0) * 100), 0) / 100
   const ohne = belege.filter((r) => r.betrag == null).length
   const rand = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((k) => `<w:${k} w:val="single" w:sz="4" w:color="8D939C"/>`).join('')
   const tabelle = `<w:tbl><w:tblPr><w:tblW w:w="${BREITEN.reduce((a, b) => a + b)}" w:type="dxa"/><w:tblBorders>${rand}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${BREITEN.map((b) => `<w:gridCol w:w="${b}"/>`).join('')}</w:tblGrid>`
     + zeile([['Referenz'], ['Datum'], ['Rechnungssteller'], ['Beschreibung'], ['Betrag'], ['Datei / Hashtags']], { kopf: true, fett: true, grau: true })
-    + belege.map((r, i) => zeile([[fehlend.has(r.id) ? referenz(r) : { text: referenz(r), rid: `rId${i + 2}` }], [datum(r.datum)], [r.aussteller], beschreibungVon(r), [r.betrag == null ? 'fehlt' : euro(r.betrag)],
-      [fehlend.has(r.id) ? 'PDF fehlt auf diesem Gerät' : belegName(r), r.hashtags.map((t) => `#${t}`).join(' ')]])).join('')
+    + belege.map((r, i) => (r.kategorie !== belege[i - 1]?.kategorie ? breit(r.kategorie, { fett: true, grau: true }) : '') + zeile([[fehlend.has(r.id) ? referenz(r) : { text: referenz(r), rid: `rId${i + 2}` }], [datum(r.datum)], [r.aussteller], beschreibungVon(r), [r.betrag == null ? 'fehlt' : euro(r.betrag)],
+      [fehlend.has(r.id) ? 'PDF fehlt auf diesem Gerät' : belegName(r), r.hashtags.map((t) => `#${t}`).join(' ')]])
+      + (r.kommentar ? breit(`Kommentar: ${r.kommentar}`) : '')
+      + (r.kategorie !== belege[i + 1]?.kategorie ? zeile([[], [], [], [`Summe ${r.kategorie}`], [euro(belege.filter((x) => x.kategorie === r.kategorie).reduce((s, x) => s + Math.round((x.betrag || 0) * 100), 0) / 100)], []], { fett: true }) : '')).join('')
     + zeile([[], [], [], ['Gesamt'], [euro(summe)], []], { fett: true, grau: true })
     + '</w:tbl>'
   const body = absatz(`Inventarliste steuerrelevanter Belege ${jahr || '(alle Jahre)'}`, { stil: 'Titel' })

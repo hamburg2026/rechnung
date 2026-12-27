@@ -8,6 +8,8 @@ import { RegelEditor } from './Rechnungssteller'
 import { Field, RecCard, fmtDatum, fmtBetrag, parseBetrag, betragText } from './ui'
 import { TagEingabe, alleTags, tagsZerlegen } from './Tags'
 import Positionen from './Positionen'
+import KategorieWahl from './KategorieWahl'
+import { vorgaben } from '../vorgaben'
 
 function PdfSeiten({ buffer }) {
   const box = useRef(null)
@@ -46,7 +48,7 @@ function PdfSeiten({ buffer }) {
 }
 
 export default function Detail({ id, onClose }) {
-  const { rechnungen, regeln, aendern, entfernen, texte, merkeText, ausstellerLernen, tagsVon, tagsDesAusstellers } = useData()
+  const { rechnungen, regeln, aendern, entfernen, texte, merkeText, ausstellerLernen, tagsVon, tagsDesAusstellers, regelVon, kategorieVon, kommentarVon } = useData()
   const r = rechnungen.find((x) => x.id === id)
   const [buffer, setBuffer] = useState(undefined)
   const [datum, setDatum] = useState(r?.datum || '')
@@ -78,7 +80,10 @@ export default function Detail({ id, onClose }) {
     if (regel) a = regel.name
     const ok = !!(datum && a)
     const zuordnungGeaendert = datum !== (r.datum || '') || a !== (r.aussteller || '')
+    // wird der Beleg jetzt erst zugeordnet, übernimmt er die Vorgaben der früheren Belege
+    const uebernahme = ok && r.status !== 'sortiert' ? vorgaben({ ...r, aussteller: a, status: 'sortiert' }, rechnungen, regelVon(a), tagsVon) : {}
     aendern(r.id, {
+      ...uebernahme,
       ...(zuordnungGeaendert || r.status !== 'sortiert' ? { datum: datum || null, aussteller: a || null, status: ok ? 'sortiert' : 'pruefen', manuell: true, hinweis: ok ? 'manuell zugeordnet' : 'Datum oder Rechnungssteller fehlt' } : {}),
       ...(betragGeaendert ? { betrag: betragNeu, betragQuelle: betragNeu == null ? null : 'manuell' } : {}),
     })
@@ -148,10 +153,12 @@ export default function Detail({ id, onClose }) {
             </div>
             <p className="field-hint" style={{ marginTop: '0.4rem' }}>„Regel anlegen“ sorgt dafür, dass künftige Rechnungen dieses Absenders automatisch erkannt werden.</p>
             {meldung && <div style={{ marginTop: '0.75rem' }}><RecCard level={meldung.level}>{meldung.text}</RecCard></div>}
-            <h3 className="subhead">Beschreibung</h3>
-            <textarea rows={2} key={r.id} defaultValue={r.beschreibung || ''} aria-label="Beschreibung"
-              placeholder="z. B. Bürostuhl für die Praxis (erscheint in der Inventarliste)"
-              onBlur={(e) => { const t = e.target.value.trim(); if (t !== (r.beschreibung || '')) aendern(r.id, { beschreibung: t || undefined }) }} />
+            <h3 className="subhead">Steuerkategorie</h3>
+            <KategorieWahl key={r.id} wert={kategorieVon(r)} onChange={(v) => aendern(r.id, { steuerkategorie: v || (regelVon(r.aussteller)?.steuerkategorie ? '' : undefined) })} />
+            <h3 className="subhead">Kommentar</h3>
+            <textarea rows={2} key={`k-${r.id}`} defaultValue={kommentarVon(r)} aria-label="Kommentar"
+              placeholder="z. B. Bürostuhl für die Praxis (erscheint in Steueraufstellung und Inventarliste)"
+              onBlur={(e) => { const t = e.target.value.trim(); if (t !== kommentarVon(r)) aendern(r.id, { beschreibung: t || (regelVon(r.aussteller)?.kommentar ? '' : undefined) }) }} />
             <h3 className="subhead">Tags</h3>
             <TagEingabe tags={tagsVon(r)} geerbt={tagsDesAusstellers(r.aussteller)} vorschlaege={tagVorschlaege}
               onChange={(liste) => aendern(r.id, tagsZerlegen(liste, tagsDesAusstellers(r.aussteller)))} />

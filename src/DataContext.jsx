@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo } 
 import { lsGet } from './lsGet'
 import { stampChanges } from './sync'
 import { alleTexte, textSpeichern, loeschen } from './db'
+import { kategorieMit, kommentarMit } from './vorgaben'
 import { suchbegriffeVorschlagen, autoRegelId, findeAussteller, findePositionen, POS_REGELSTAND } from './erkennung'
 
 const Ctx = createContext(null)
@@ -113,6 +114,10 @@ export function DataProvider({ children }) {
     return out
   }, [tagsDesAusstellers])
 
+  const regelVon = useCallback((name) => (name ? regeln.find((x) => x.name.toLowerCase() === name.toLowerCase()) : undefined), [regeln])
+  const kategorieVon = useCallback((r) => kategorieMit(r, regelVon(r.aussteller)), [regelVon])
+  const kommentarVon = useCallback((r) => kommentarMit(r, regelVon(r.aussteller)), [regelVon])
+
   // Positionen, die mit älteren Regeln aus dem Text gelesen wurden, mit den aktuellen Regeln neu auswerten
   // (nur aus dem gespeicherten Text, keine Texterkennung; von Hand bearbeitete bleiben unverändert)
   useEffect(() => {
@@ -127,7 +132,7 @@ export function DataProvider({ children }) {
 
   const value = {
     rechnungen, setRechnungen, regeln, setRegeln, settings: settingsRaw, setSettings,
-    texte, merkeText, aendern, entfernen, zuPruefen, ausstellerLernen, tagsVon, tagsDesAusstellers,
+    texte, merkeText, aendern, entfernen, zuPruefen, ausstellerLernen, tagsVon, tagsDesAusstellers, regelVon, kategorieVon, kommentarVon,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

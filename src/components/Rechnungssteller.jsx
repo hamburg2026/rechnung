@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useData, uid } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { Modal, Ava, RecCard, Empty, Field } from './ui'
+import KategorieWahl from './KategorieWahl'
 import { TagEingabe, TagChips, alleTags, tagsBereinigen } from './Tags'
 
 const UNERLAUBT = /[\\/:*?"<>|]/
@@ -21,6 +22,8 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
   const [begriffe, setBegriffe] = useState(regel?.suchbegriffe || [])
   const [tags, setTags] = useState(regel?.tags || [])
   const [positionen, setPositionen] = useState(!!regel?.positionen)
+  const [kategorie, setKategorie] = useState(regel?.steuerkategorie || '')
+  const [kommentar, setKommentar] = useState(regel?.kommentar || '')
   const tagVorschlaege = useMemo(() => alleTags(rechnungen, tagsVon, regeln).map((t) => t.name), [rechnungen, tagsVon, regeln])
   const [eingabe, setEingabe] = useState('')
   const [fehler, setFehler] = useState('')
@@ -48,7 +51,7 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
     if (UNERLAUBT.test(n)) return setFehler('Im Namen sind \\ / : * ? " < > | nicht erlaubt.')
     if (regeln.some((r) => r.id !== regel?.id && r.name.toLowerCase() === n.toLowerCase())) return setFehler(`„${n}“ gibt es schon.`)
     if (alle.some((b) => b.length < 3)) return setFehler('Erkennungsmerkmale brauchen mindestens 3 Zeichen.')
-    const neu = { ...(regel || {}), id: regel?.id || uid(), name: n, suchbegriffe: alle, tags: tagsBereinigen(tags), positionen, auto: false }
+    const neu = { ...(regel || {}), id: regel?.id || uid(), name: n, suchbegriffe: alle, tags: tagsBereinigen(tags), positionen, steuerkategorie: kategorie || undefined, kommentar: kommentar.trim() || undefined, auto: false }
     setRegeln((l) => (regel ? l.map((r) => (r.id === regel.id ? neu : r)) : [...l, neu]).sort((a, b) => a.name.localeCompare(b.name, 'de')))
     onGespeichert?.(neu, regel); onClose()
   }
@@ -69,6 +72,15 @@ export function RegelEditor({ regel, text, eAussteller, vorschlagName, onClose, 
             <span className="field-label">Tags</span>
             <TagEingabe tags={tags} vorschlaege={tagVorschlaege} onChange={setTags} platzhalter="z. B. Telefon, Haus, Steuer" />
             <span className="field-hint">Gelten automatisch für alle Rechnungen dieses Rechnungsstellers. An der einzelnen Rechnung lassen sie sich ergänzen oder entfernen.</span>
+          </div>
+          <div className="field" style={{ marginTop: '0.9rem' }}>
+            <span className="field-label">Steuerkategorie</span>
+            <KategorieWahl wert={kategorie} onChange={setKategorie} />
+          </div>
+          <div className="field" style={{ marginTop: '0.9rem' }}>
+            <span className="field-label">Kommentar</span>
+            <input value={kommentar} onChange={(e) => setKommentar(e.target.value)} aria-label="Kommentar zum Rechnungssteller" />
+            <span className="field-hint">Kategorie und Kommentar gelten für alle Rechnungen dieses Rechnungsstellers, auch für vorhandene. Ein Eintrag an der einzelnen Rechnung geht vor.</span>
           </div>
           <div className="field" style={{ marginTop: '0.9rem' }}>
             <span className="field-label">Erkennungsmerkmale</span>
