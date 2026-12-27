@@ -9,13 +9,15 @@ const r = (id, datum, betrag, tags, status = 'sortiert') => ({ id, datum, betrag
 test('Steueraufstellung: nach Kategorie gruppiert, jeder Beleg einmal', () => {
   const a = steuerAufstellung([
     r('a', '2026-03-01', 0.1, ['Haus']), r('b', '2026-01-01', 0.2, ['haus']),
-    r('c', '2025-01-01', 9, ['Haus']), r('d', '2026-02-01', null, []),
+    r('c', '2025-01-01', 9, ['Haus']), r('d', '2026-02-01', null, ['Haus']),
     r('e', '2026-02-01', 5, ['Haus'], 'pruefen'), r('f', '2026-02-01', 5, ['privat']),
   ], (x) => x.tags, ['Haus'], '2026', (x) => ({ a: 'Spende', d: 'Handwerker' })[x.id] || '', (x) => (x.id === 'a' ? 'Kommentar' : ''))
   assert.deepEqual(a.belege.map((x) => [x.id, x.nr, x.kategorie]), [['d', 1, 'Handwerker'], ['a', 2, 'Spende'], ['b', 3, 'Ohne Steuerkategorie']])
   assert.deepEqual(a.abschnitte.map((s) => s.summe), [0, 0.1, 0.2])
   assert.equal(a.summe, 0.3)
   assert.equal(a.belege[1].kommentar, 'Kommentar')
+  const ohne = steuerAufstellung([r('a', '2026-01-01', 1, []), r('b', '2026-01-01', 1, ['Haus'])], (x) => x.tags, [], '2026', (x) => (x.id === 'a' ? 'Spende' : ''))
+  assert.deepEqual(ohne.belege.map((x) => x.id), ['a'])
   assert.deepEqual([a.ohneBetrag, a.zuPruefen], [1, 1])
 })
 

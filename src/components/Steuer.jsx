@@ -92,9 +92,8 @@ export default function Steuer() {
   const [busy, setBusy] = useState(null)
   const [meldung, setMeldung] = useState(null)
 
-  // Ohne eigene Auswahl gelten alle Hashtags, die „Steuer“ im Namen haben
-  const gespeichert = settings.steuerTags
-  const wahl = tags.filter((t) => (gespeichert ? gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()) : /steuer/i.test(t)))
+  const gespeichert = settings.steuerTags || []
+  const wahl = tags.filter((t) => gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()))
   const waehlen = (neu) => setSettings({ ...settings, steuerTags: neu })
   const a = steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon, kommentarVon)
 
@@ -118,7 +117,7 @@ export default function Steuer() {
           <button onClick={() => window.print()} disabled={!a.belege.length}>Drucken / als PDF sichern</button>
           <button onClick={() => csvHerunterladen(a.belege, jahr)} disabled={!a.belege.length}>CSV für Excel/Numbers</button>
         </div>
-        <TagFilter tags={tags} wahl={wahl} onChange={waehlen} leer="Noch keine gewählt" />
+        <TagFilter tags={tags} wahl={wahl} onChange={waehlen} leer="Alle Belege mit Steuerkategorie" />
         {!tags.length && <span>Noch keine Hashtags vergeben. Du kannst sie in einer Rechnung oder beim Rechnungssteller eintragen.</span>}
       </div>
 

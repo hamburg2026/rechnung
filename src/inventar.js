@@ -46,7 +46,7 @@ export function inventarDocx(belege, { jahr, hashtags, fehlend = new Set(), stan
     + zeile([[], [], [], ['Gesamt'], [euro(summe)], []], { fett: true, grau: true })
     + '</w:tbl>'
   const body = absatz(`Inventarliste steuerrelevanter Belege ${jahr || '(alle Jahre)'}`, { stil: 'Titel' })
-    + absatz(`Hashtags: ${hashtags.map((t) => `#${t}`).join(', ')} · ${belege.length} Belege · Stand ${stand.toLocaleDateString('de-DE')} · Jahr nach Rechnungsdatum`)
+    + absatz(`${hashtags.length ? `Hashtags: ${hashtags.map((t) => `#${t}`).join(', ')}` : 'Alle Belege mit Steuerkategorie'} · ${belege.length} Belege · Stand ${stand.toLocaleDateString('de-DE')} · Jahr nach Rechnungsdatum`)
     + tabelle
     + (ohne ? absatz(`Bei ${ohne} Beleg(en) fehlt der Betrag; die Gesamtsumme ist entsprechend unvollständig.`) : '<w:p/>')
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'

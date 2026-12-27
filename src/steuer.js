@@ -1,4 +1,5 @@
-// Steueraufstellung: Belege mit ausgewähltem Hashtag oder mit Steuerkategorie, gruppiert nach Kategorie
+// Steueraufstellung, gruppiert nach Kategorie: mit gewählten Hashtags zählen nur Belege mit diesen,
+// ohne Auswahl alle Belege mit Steuerkategorie
 export const OHNE = 'Ohne Steuerkategorie'
 const klein = (s) => s.toLowerCase()
 const cent = (liste) => liste.reduce((s, r) => s + Math.round((r.betrag || 0) * 100), 0) / 100
@@ -8,7 +9,7 @@ export const referenz = (r) => `B${r.datum.slice(0, 4)}-${String(r.nr).padStart(
 
 export function steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon = () => '', kommentarVon = () => '') {
   const gewaehlt = new Set(wahl.map(klein))
-  const treffer = rechnungen.filter((r) => kategorieVon(r) || tagsVon(r).some((t) => gewaehlt.has(klein(t))))
+  const treffer = rechnungen.filter((r) => (gewaehlt.size ? tagsVon(r).some((t) => gewaehlt.has(klein(t))) : kategorieVon(r)))
   const rang = (k) => (k === OHNE ? 1 : 0)
   const belege = treffer.filter((r) => r.status === 'sortiert' && (!jahr || r.datum.startsWith(jahr)))
     .map((r) => ({ ...r, kategorie: kategorieVon(r) || OHNE, kommentar: kommentarVon(r), hashtags: tagsVon(r).filter((t) => gewaehlt.has(klein(t))) }))
