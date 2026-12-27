@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { steuerAufstellung } from '../src/steuer.js'
+import { steuerAufstellung, referenz, imBereich } from '../src/steuer.js'
 import { vorgaben, kategorieMit } from '../src/vorgaben.js'
 import { encryptJSON, decryptJSON } from '../src/crypto.js'
 
@@ -19,6 +19,15 @@ test('Steueraufstellung: nach Kategorie gruppiert, jeder Beleg einmal', () => {
   const ohne = steuerAufstellung([r('a', '2026-01-01', 1, []), r('b', '2026-01-01', 1, ['Haus'])], (x) => x.tags, [], '2026', (x) => (x.id === 'a' ? 'Spende' : ''))
   assert.deepEqual(ohne.belege.map((x) => x.id), ['a'])
   assert.deepEqual([a.ohneBetrag, a.zuPruefen], [1, 1])
+})
+
+test('Steuerberater: feste Referenzen und Auswahl von–bis', () => {
+  const a = steuerAufstellung([r('a', '2026-01-01', 1, []), r('b', '2026-02-01', 2, []), { ...r('c', '2026-03-01', 3, []), stbDatum: '2026-04-01', stbReferenz: 'B2026-001' }],
+    (x) => x.tags, [], '2026', () => 'Spende')
+  assert.deepEqual(a.belege.map(referenz), ['B2026-002', 'B2026-003', 'B2026-001'])
+  const ids = (o) => imBereich(a.belege, o).map((x) => x.id)
+  assert.deepEqual(ids({ von: '2026-02-01', bis: '2026-03-01', basis: 'datum' }), ['b', 'c'])
+  assert.deepEqual(ids({ von: '', bis: '', basis: 'datum', nurNeue: true }), ['a', 'b'])
 })
 
 test('Vorgaben: Mehrheit der früheren Belege, Rechnungssteller geht vor', () => {

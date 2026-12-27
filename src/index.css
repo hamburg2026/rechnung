@@ -851,10 +851,25 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 .steuer .steuer-blatt { overflow-x: auto; }
 .steuer-blatt table.belege { table-layout: fixed; width: 100%; }
 .steuer-blatt table.belege td { overflow-wrap: anywhere; hyphens: auto; }
-.steuer-blatt .c-beleg { width: 17%; } .steuer-blatt .c-viertel { width: 17%; } .steuer-blatt .c-haelfte { width: 33%; } .steuer-blatt .c-betrag { width: 16%; }
 .zeile-kompakt { display: flex; align-items: center; gap: .4rem; min-width: 0; flex-wrap: wrap; row-gap: .15rem; }
 .zeile-kompakt > strong { max-width: 100%; }
 .zeile-kompakt .tag-chips { margin: 0; }
 .zeile-kommentar { flex: 1 1 10rem; min-width: 0; }
 @media (max-width: 600px) { .steuer .steuer-blatt table { min-width: 34rem; } }
 .steuer-blatt table.belege td.zahl { overflow-wrap: normal; hyphens: manual; white-space: nowrap; }
+.steuer-blatt table.belege { font-size: .72rem; }
+.steuer-blatt table.belege th, .steuer-blatt table.belege td { padding: .2rem .25rem; }
+.steuer-blatt table.belege td.fest { overflow-wrap: normal; hyphens: manual; }
+.steuer-blatt td.wahl { text-align: center; padding: 0; }
+.steuer-blatt td.wahl label { display: block; padding: .25rem 0; }
+.steuer-blatt td.wahl input { width: 1.05rem; height: 1.05rem; }
+.steuer-leiste.stb > strong, .stb-vermerk { flex-basis: 100%; }
+.stb-vermerk { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+.stb-vermerk label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; }
+.steuer-leiste input[type="date"] { width: auto; border-radius: 2px; }
+.steuer-leiste > label.haken { flex-direction: row; align-items: center; font-weight: 400; }
+.steuer-leiste > label.haken input { width: auto; }
+.steuer-blatt .c-wahl { width: 1.7rem; } .steuer-blatt .c-ref { width: 4.4rem; } .steuer-blatt .c-datum, .steuer-blatt .c-stb { width: 3.6rem; } .steuer-blatt .c-betrag { width: 4.5rem; }
+.print-view .steuer-blatt table.belege { font-size: .72rem; }
+@media screen and (max-width: 1100px) { .steuer .steuer-blatt { padding: .6rem .5rem; } .steuer .steuer-blatt table.belege { font-size: .69rem; } }
+.print-view .steuer-blatt .c-ref { width: 4.9rem; }
