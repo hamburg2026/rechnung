@@ -832,3 +832,6 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 .saeule.an small { font-weight: 700; }
 .steuer-meldung { font-size: .85rem; border: 1px solid #b8bcc2; background: #fff; padding: .5rem .75rem; margin-bottom: .75rem; }
 .detail textarea { width: 100%; font: inherit; }
+
+/* Schmale Menüleiste: Gruppenüberschriften sind ausgeblendet, ein Strich trennt die Bereiche */
+@media (max-width: 768px) { .nav-group + .nav-group { border-left: 1px solid rgba(255,255,255,.35); } }

@@ -65,11 +65,21 @@ const NAV_GROUPS = [
     items: [
       { id: 'uebersicht',  label: 'Übersicht',   icon: '📊', component: Uebersicht },
       { id: 'rechnungen',  label: 'Rechnungen',  icon: '🧾', component: Rechnungen },
-      { id: 'pruefen',     label: 'Zu prüfen',   icon: '⚠️', component: Pruefen, zaehler: true },
-      { id: 'auswertung',  label: 'Auswertung',  icon: '📈', component: Auswertung },
-      { id: 'steuer',      label: 'Steuer',      icon: '🗂️', component: Steuer },
-      { id: 'einkaeufe',   label: 'Einkäufe',    icon: '🛒', component: Einkaeufe },
+    ],
+  },
+  {
+    label: 'Eingang',
+    items: [
       { id: 'hinzufuegen', label: 'Hinzufügen',  icon: '➕', component: Hinzufuegen },
+      { id: 'pruefen',     label: 'Zu prüfen',   icon: '⚠️', component: Pruefen, zaehler: true },
+    ],
+  },
+  {
+    label: 'Auswerten',
+    items: [
+      { id: 'auswertung',  label: 'Auswertung',  icon: '📈', component: Auswertung },
+      { id: 'einkaeufe',   label: 'Einkäufe',    icon: '🛒', component: Einkaeufe },
+      { id: 'steuer',      label: 'Steuer',      icon: '🗂️', component: Steuer },
     ],
   },
   {
