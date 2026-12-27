@@ -45,14 +45,14 @@ async function paketHerunterladen(belege, jahr, hashtags, melde) {
 // kurzes Datum, damit die Belegzeile schmal bleibt
 const kurz = (d) => fmtDatum(d).replace(/\.\d\d(?=\d\d$)/, '.')
 
-function Blatt({ a, jahr, onBeleg, gewaehlt, onWaehlen }) {
+function Blatt({ a, jahr, upload, onBeleg, gewaehlt, onWaehlen }) {
   // Spalten vor dem Betrag (Ankreuzfeld nur am Bildschirm)
   const breit = 7 + (onWaehlen ? 1 : 0)
   return (
     <div className="steuer-blatt">
       <header>
         <h2>Aufstellung steuerrelevanter Belege</h2>
-        <p>{jahr ? `Veranlagungsjahr ${jahr} (nach Rechnungsdatum)` : 'Alle Jahre'} · Stand {fmtDatum(new Date().toLocaleDateString('sv-SE'))}</p>
+        <p>{jahr ? `Veranlagungsjahr ${jahr} (nach Rechnungsdatum)` : 'Alle Jahre'}{upload === 'offen' ? ' · noch nicht hochgeladen' : upload === 'hoch' ? ' · bereits hochgeladen' : ''} · Stand {fmtDatum(new Date().toLocaleDateString('sv-SE'))}</p>
       </header>
 
       <h3>Zusammenstellung</h3>
@@ -95,6 +95,7 @@ export default function Steuer() {
   const tags = useMemo(() => alleTags(rechnungen, tagsVon).map((t) => t.name), [rechnungen, tagsVon])
   const jahre = useMemo(() => [...new Set(rechnungen.filter((r) => r.datum).map((r) => r.datum.slice(0, 4)))].sort().reverse(), [rechnungen])
   const [jahr, setJahr] = useState(() => jahre[0] || '')
+  const [upload, setUpload] = useState('') // '' alle, 'offen' ohne Upload-Datum, 'hoch' mit
   const [detail, setDetail] = useState(null)
   const [busy, setBusy] = useState(null)
   const [meldung, setMeldung] = useState(null)
@@ -105,7 +106,8 @@ export default function Steuer() {
   const gespeichert = settings.steuerTags || []
   const wahl = tags.filter((t) => gespeichert.some((g) => g.toLowerCase() === t.toLowerCase()))
   const waehlen = (neu) => setSettings({ ...settings, steuerTags: neu })
-  const a = steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon, kommentarVon)
+  const voll = steuerAufstellung(rechnungen, tagsVon, wahl, jahr, kategorieVon, kommentarVon)
+  const a = upload ? { ...voll, ...zusammenfassen(voll.belege.filter((r) => !!r.stbDatum === (upload === 'hoch'))) } : voll
   // Angekreuzte Belege: nur diese gehen in Export und Ausdruck; ohne Auswahl alle
   const ausgewaehlt = a.belege.filter((r) => ids.has(r.id))
   const export_ = ausgewaehlt.length ? { ...a, ...zusammenfassen(ausgewaehlt) } : a
@@ -138,6 +140,14 @@ export default function Steuer() {
         <label>Jahr
           <select value={jahr} onChange={(e) => setJahr(e.target.value)}>
             <option value="">Alle Jahre</option>{jahre.map((j) => <option key={j}>{j}</option>)}
+          </select>
+        </label>
+        <label>
+          Hochgeladen
+          <select value={upload} onChange={(e) => setUpload(e.target.value)}>
+            <option value="">Alle</option>
+            <option value="offen">Noch nicht</option>
+            <option value="hoch">Bereits hochgeladen</option>
           </select>
         </label>
         <div className="steuer-knoepfe">
@@ -184,10 +194,10 @@ export default function Steuer() {
         </p>
       )}
 
-      {wahl.length || a.belege.length ? (
+      {wahl.length || voll.belege.length ? (
         <>
-          <Blatt a={a} jahr={jahr} onBeleg={setDetail} gewaehlt={ids} onWaehlen={waehleBeleg} />
-          {createPortal(<div className="print-view"><Blatt a={export_} jahr={jahr} /></div>, document.body)}
+          <Blatt a={a} jahr={jahr} upload={upload} onBeleg={setDetail} gewaehlt={ids} onWaehlen={waehleBeleg} />
+          {createPortal(<div className="print-view"><Blatt a={export_} jahr={jahr} upload={upload} /></div>, document.body)}
         </>
       ) : <p className="steuer-hinweis">Wähle oben einen Hashtag oder trage bei Rechnungen eine Steuerkategorie ein.</p>}
       {detail && <Detail id={detail} onClose={() => setDetail(null)} />}
