@@ -49,21 +49,25 @@ export default function Sync() {
     if ((settings.deviceName || '') !== device) setSettings({ ...settings, deviceName: device }, { nurLokal: true })
   }
 
-  async function buildFile() {
+  async function buildFile(melde) {
     if (password.length < 6) throw new Error('Bitte ein Passwort mit mindestens 6 Zeichen eingeben.')
     rememberPw()
     const now = Date.now()
-    const data = await schnappschuss({}, setBusy)
-    setBusy('Verschlüssele …')
+    const data = await schnappschuss({}, melde)
+    melde('Verschlüssele …')
     const inner = { version: 2, app: 'rechnung', kind: 'sync', exportedAt: new Date(now).toISOString(), device, modifiedAt: lsGet('localModifiedAt', now), data }
     const wrapper = { ...(await encryptJSON(inner, password)), app: 'rechnung', kind: 'sync' }
     return { file: new File([JSON.stringify(wrapper)], SYNC_FILE, { type: 'application/json' }), now }
   }
 
   async function exportFile(viaShare) {
-    setBusy('Bereite vor …'); setMsg(null)
+    setMsg(null)
+    let schritt
+    const melde = (t) => { schritt = t; setBusy(t) }
+    melde('Bereite vor …')
     try {
-      const { file, now } = await buildFile()
+      const { file, now } = await buildFile(melde)
+      melde('Speichere Datei …')
       if (viaShare) {
         try {
           // nur die Datei teilen: ein zusätzlicher Titel landet bei „In Dateien sichern“ als eigene Textdatei
@@ -82,7 +86,7 @@ export default function Sync() {
         ? `Gespeichert. Wähle im Teilen-Menü „In Dateien sichern“ → iCloud Drive und ersetze die vorhandene Datei ${SYNC_FILE}.`
         : `Datei ${SYNC_FILE} heruntergeladen. Lege sie in deinen iCloud-Drive-Ordner und ersetze dort die ältere Version.`} (Größe: ${groesse(file.size)})` })
     } catch (err) {
-      setMsg({ level: 'neutral', text: err.message })
+      setMsg({ level: 'neutral', text: `Fehler bei „${schritt}“: ${err.message}` })
     } finally { setBusy(null) }
   }
 

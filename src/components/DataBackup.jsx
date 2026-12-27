@@ -30,23 +30,27 @@ export default function DataBackup() {
   useEffect(() => { speicherInfo().then(setSpeicher) }, [])
 
   async function exportieren() {
-    setMsg(null); setBusy('Bereite vor …')
+    setMsg(null)
+    let schritt
+    const melde = (t) => { schritt = t; setBusy(t) }
+    melde('Bereite vor …')
     try {
-      const data = await schnappschuss(wahl, setBusy)
+      const data = await schnappschuss(wahl, melde)
       const inner = { version: 2, app: 'rechnung', exportedAt: new Date().toISOString(), data }
       let blob, name
       if (pw) {
-        setBusy('Verschlüssele …')
+        melde('Verschlüssele …')
         blob = new Blob([JSON.stringify(await encryptJSON(inner, pw))], { type: 'application/json' })
         name = `rechnung-sicherung-${heute()}.enc.json`
       } else {
         blob = new Blob([JSON.stringify(inner)], { type: 'application/json' })
         name = `rechnung-sicherung-${heute()}.json`
       }
+      melde('Speichere Datei …')
       herunterladen(blob, name)
       setMsg({ level: 'good', text: `Sicherung ${name} (${groesse(blob.size)}) wurde heruntergeladen${pw ? ' – verschlüsselt' : ' – unverschlüsselt'}.` })
     } catch (e) {
-      setMsg({ level: 'neutral', text: `Fehler: ${e.message}` })
+      setMsg({ level: 'neutral', text: `Fehler bei „${schritt}“: ${e.message}` })
     } finally { setBusy(null) }
   }
 

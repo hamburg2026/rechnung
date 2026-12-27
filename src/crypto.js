@@ -17,14 +17,40 @@ function toBase64(buf) {
 }
 const fromBase64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0))
 
-// gzip mit Bordmitteln des Browsers (Safari ab 16.4); ohne sie bleibt die Datei unkomprimiert
-const durch = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())
+// gzip mit Bordmitteln des Browsers (Safari ab 16.4); ohne sie bleibt die Datei unkomprimiert.
+// Die Daten fließen stückweise aus dem Speicher – nicht über einen Blob, den Safari bei
+// großen Mengen mit „The I/O read operation failed“ nicht mehr lesen kann.
+const STUECK = 1 << 20
+async function durch(bytes, stream) {
+  let pos = 0
+  const quelle = new ReadableStream({
+    pull(c) {
+      if (pos >= bytes.length) return c.close()
+      c.enqueue(bytes.slice(pos, pos + STUECK)); pos += STUECK
+    },
+  })
+  const leser = quelle.pipeThrough(stream).getReader()
+  const teile = []
+  let laenge = 0
+  for (;;) {
+    const { done, value } = await leser.read()
+    if (done) break
+    teile.push(value); laenge += value.length
+  }
+  const alles = new Uint8Array(laenge)
+  let an = 0
+  for (const t of teile) { alles.set(t, an); an += t.length }
+  return alles
+}
 
 export async function encryptJSON(obj, password) {
   let plaintext = new TextEncoder().encode(JSON.stringify(obj))
-  // vor dem Verschlüsseln komprimieren – danach ließe sich nichts mehr sparen
-  const gzip = typeof CompressionStream !== 'undefined'
-  if (gzip) plaintext = await durch(plaintext, new CompressionStream('gzip'))
+  // vor dem Verschlüsseln komprimieren – danach ließe sich nichts mehr sparen.
+  // Scheitert das, wird trotzdem gesichert, nur eben größer.
+  let gzip = false
+  if (typeof CompressionStream !== 'undefined') {
+    try { plaintext = await durch(plaintext, new CompressionStream('gzip')); gzip = true } catch (e) { console.warn('Komprimieren nicht möglich', e) }
+  }
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const key = await deriveKey(password, salt)
@@ -35,6 +61,6 @@ export async function encryptJSON(obj, password) {
 export async function decryptJSON(wrapper, password) {
   const key = await deriveKey(password, fromBase64(wrapper.salt))
   const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(wrapper.iv) }, key, fromBase64(wrapper.payload))
-  const bytes = wrapper.compression === 'gzip' ? await durch(decrypted, new DecompressionStream('gzip')) : decrypted
+  const bytes = wrapper.compression === 'gzip' ? await durch(new Uint8Array(decrypted), new DecompressionStream('gzip')) : decrypted
   return JSON.parse(new TextDecoder().decode(bytes))
 }

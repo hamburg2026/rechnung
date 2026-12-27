@@ -20,8 +20,12 @@ export async function schnappschuss({ rechnungen = true, regeln = true, settings
     let i = 0
     for (const r of d.rechnungen) {
       fortschritt?.(`Packe PDF ${++i} von ${d.rechnungen.length} …`)
-      const pdf = await pdfLaden(r.id)
-      if (pdf) d.dateien[r.id] = zuBase64(pdf)
+      try {
+        const pdf = await pdfLaden(r.id)
+        if (pdf) d.dateien[r.id] = zuBase64(pdf)
+      } catch (e) {
+        throw new Error(`Die PDF „${r.dateiname}“ (${r.aussteller || 'ohne Rechnungssteller'}, ${r.datum || 'ohne Datum'}) lässt sich nicht lesen: ${e.message}`)
+      }
       const t = await textLaden(r.id)
       if (t) d.texte[r.id] = t
     }

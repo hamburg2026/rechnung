@@ -58,3 +58,10 @@ test('Verschlüsselung komprimiert und liest auch alte Dateien', async () => {
     assert.deepEqual(await decryptJSON(alt, 'geheim1'), daten)
   } finally { globalThis.CompressionStream = original }
 })
+
+test('Verschlüsselung: große Daten in mehreren Stücken', async () => {
+  const gross = { x: Array.from({ length: 200000 }, (_, i) => `Zeile ${i} ${Math.sin(i)}`) }
+  const w = await encryptJSON(gross, 'geheim12')
+  assert.equal(w.compression, 'gzip')
+  assert.deepEqual(await decryptJSON(w, 'geheim12'), gross)
+})
