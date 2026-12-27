@@ -900,3 +900,4 @@ input[type="checkbox"].kasten:checked::after { content: '✓'; color: #fff; font
 .massen .steuer-leiste select { max-width: none; }
 .steuer-blatt .c-seiten { width: 1.7rem; }
 .steuer-blatt table.belege th { overflow: hidden; }
+.filterzeile input.betrag-filter { width: 6.5rem; }

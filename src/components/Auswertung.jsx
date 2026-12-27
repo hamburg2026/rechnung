@@ -2,18 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../DataContext'
 import { useAktionen } from '../aktionen'
 import { alleTags } from './Tags'
-import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag, Ava, ZeitraumWahl, imZeitraum, zeitraumMonate, zeitraumName, seitenText } from './ui'
+import { Stat, Empty, RecCard, Field, fmtBetrag, fmtDatum, MONATE, useTop5, hatTag, TagFilter, TagTabelle, summenJeTag, Ava, ZeitraumWahl, imZeitraum, zeitraumMonate, zeitraumName, seitenText, parseBetrag } from './ui'
 import Detail from './Detail'
 import ProdukteVerlauf from './ProdukteVerlauf'
 
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
-function csvHerunterladen(liste, tagsVon) {
+const OHNE = '—' // Filter „ohne Steuerkategorie“
+const LEER = { kategorie: '', upload: '', von: '', bis: '', suche: '' }
+
+function csvHerunterladen(liste, tagsVon, kategorieVon, kommentarVon) {
   const feld = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-  const zeilen = [['Rechnungsdatum', 'Rechnungssteller', 'Betrag (EUR)', 'Tags', 'Status', 'Datei'].join(';')]
+  const zeilen = [['Rechnungsdatum', 'Rechnungssteller', 'Betrag (EUR)', 'Tags', 'Status', 'Datei', 'Steuerkategorie', 'Kommentar'].join(';')]
   for (const r of liste) {
     zeilen.push([fmtDatum(r.datum === null ? null : r.datum), r.aussteller || '', r.betrag == null ? '' : r.betrag.toFixed(2).replace('.', ','),
-      tagsVon(r).join(', '), r.status === 'sortiert' ? 'abgelegt' : 'zu prüfen', r.dateiname].map(feld).join(';'))
+      tagsVon(r).join(', '), r.status === 'sortiert' ? 'abgelegt' : 'zu prüfen', r.dateiname, kategorieVon(r), kommentarVon(r)].map(feld).join(';'))
   }
   const blob = new Blob(['﻿' + zeilen.join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -22,7 +25,9 @@ function csvHerunterladen(liste, tagsVon) {
 }
 
 export default function Auswertung({ onNavigate }) {
-  const { rechnungen, texte, tagsVon, regeln, seitenVon } = useData()
+  const { rechnungen, texte, tagsVon, regeln, seitenVon, kategorieVon, kommentarVon } = useData()
+  const [mehr, setMehr] = useState(LEER) // weitere Filter
+  const setze = (k) => (e) => setMehr((alt) => ({ ...alt, [k]: e.target.value }))
   const { betraegeNachtragen, betraegeErmitteln } = useAktionen()
   const [lauf, setLauf] = useState(null)
   const abbruch = useRef(false)
@@ -51,10 +56,33 @@ export default function Auswertung({ onNavigate }) {
   const offen = rechnungen.filter((r) => r.betrag === undefined && texte.has(r.id)).length
   useEffect(() => { if (offen > 0) betraegeNachtragen() }, [offen, betraegeNachtragen])
 
-  const auswahl = useMemo(() => rechnungen.filter((r) => r.status === 'sortiert'
-    && imZeitraum(r.datum, jahr)
-    && (!steller || r.aussteller === steller)
-    && hatTag(tagsVon(r), wahl)), [rechnungen, jahr, steller, wahl, tagsVon])
+  const kategorien = useMemo(() => [...new Set(rechnungen.map(kategorieVon).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'de')), [rechnungen, kategorieVon])
+  const auswahl = useMemo(() => {
+    // unvollständige Eingaben gelten noch nicht als Filter
+    const zahl = (s) => (Number.isFinite(parseBetrag(s)) ? parseBetrag(s) : null)
+    const min = zahl(mehr.von), max = zahl(mehr.bis), q = mehr.suche.trim().toLowerCase()
+    return rechnungen.filter((r) => r.status === 'sortiert'
+      && imZeitraum(r.datum, jahr)
+      && (!steller || r.aussteller === steller)
+      && hatTag(tagsVon(r), wahl)
+      && (!mehr.kategorie || (mehr.kategorie === OHNE ? !kategorieVon(r) : kategorieVon(r) === mehr.kategorie))
+      && (!mehr.upload || !!r.stbDatum === (mehr.upload === 'hoch'))
+      && (min == null || (r.betrag != null && r.betrag >= min))
+      && (max == null || (r.betrag != null && r.betrag <= max))
+      && (!q || `${r.aussteller} ${r.dateiname} ${kommentarVon(r)}`.toLowerCase().includes(q)))
+  }, [rechnungen, jahr, steller, wahl, tagsVon, mehr, kategorieVon, kommentarVon])
+  const gefiltert = Object.values(mehr).some(Boolean)
+  const jeKategorie = useMemo(() => {
+    const m = new Map()
+    for (const r of auswahl) {
+      const k = kategorieVon(r)
+      const e = m.get(k) || { name: k, n: 0, summe: 0 }
+      e.n++; e.summe += r.betrag || 0
+      m.set(k, e)
+    }
+    return [...m.values()].sort((x, y) => (!x.name) - (!y.name) || y.summe - x.summe)
+  }, [auswahl, kategorieVon])
+  const [kategorieZeilen, mehrK] = useTop5(jeKategorie)
 
   const a = useMemo(() => {
     const mit = auswahl.filter((r) => r.betrag != null)
@@ -105,7 +133,23 @@ export default function Auswertung({ onNavigate }) {
             </select>
           </Field>
           <Field label="Zeitraum"><ZeitraumWahl wert={jahr} jahre={jahre} onChange={setJahr} /></Field>
-          <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csvHerunterladen([...auswahl].sort((x, y) => x.datum.localeCompare(y.datum)), tagsVon)}>⬇︎ Als CSV (Excel/Numbers)</button>
+          <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => csvHerunterladen([...auswahl].sort((x, y) => x.datum.localeCompare(y.datum)), tagsVon, kategorieVon, kommentarVon)}>⬇︎ Als CSV (Excel/Numbers)</button>
+        </div>
+        <div className="filterzeile">
+          <Field label="Steuerkategorie">
+            <select value={mehr.kategorie} onChange={setze('kategorie')}>
+              <option value="">Alle</option><option value={OHNE}>ohne</option>{kategorien.map((k) => <option key={k}>{k}</option>)}
+            </select>
+          </Field>
+          <Field label="Hochgeladen">
+            <select value={mehr.upload} onChange={setze('upload')}>
+              <option value="">Alle</option><option value="offen">Noch nicht</option><option value="hoch">Bereits</option>
+            </select>
+          </Field>
+          <Field label="Betrag von"><input className="betrag-filter" inputMode="decimal" value={mehr.von} onChange={setze('von')} placeholder="€" /></Field>
+          <Field label="bis"><input className="betrag-filter" inputMode="decimal" value={mehr.bis} onChange={setze('bis')} placeholder="€" /></Field>
+          <Field label="Suchen"><input type="search" value={mehr.suche} onChange={setze('suche')} placeholder="Name, Datei, Kommentar" /></Field>
+          {gefiltert && <button className="btn-secondary" onClick={() => setMehr(LEER)}>Filter zurücksetzen</button>}
         </div>
         <TagFilter tags={tags} wahl={wahl} onChange={setWahl} />
         <div className="dashboard-grid">
@@ -126,7 +170,7 @@ export default function Auswertung({ onNavigate }) {
       </div>
 
       <div className="module">
-        <h2>{a.jeMonat ? 'Ausgaben je Monat' : 'Ausgaben je Jahr'}{jahr ? `, ${zeitraumName(jahr)}` : ''}</h2>
+        <h2>{a.jeMonat ? 'Betrag je Monat' : 'Betrag je Jahr'}{jahr ? `, ${zeitraumName(jahr)}` : ''}</h2>
         {a.verlauf.some((x) => x.v > 0) ? (
           <div className={`saeulen${a.verlauf.length > 12 ? ' lang' : ''}`} ref={zumEnde} key={`${jahr}-${steller}`}>
             {a.verlauf.map((x) => (
@@ -212,6 +256,20 @@ export default function Auswertung({ onNavigate }) {
           {mehrG}
         </div>
       </div>
+      {kategorien.length > 0 && (
+        <div className="module">
+          <h2>Je Steuerkategorie</h2>
+          <table className="auswertung-tabelle">
+            <thead><tr><th>Steuerkategorie</th><th className="zahl">Anzahl</th><th className="zahl">Summe</th></tr></thead>
+            <tbody>{kategorieZeilen.map((x) => (
+              <tr key={x.name || OHNE} className="klickbar" onClick={() => setMehr((alt) => ({ ...alt, kategorie: x.name || OHNE }))}>
+                <td>{x.name || <span className="muted">ohne Kategorie</span>}</td><td className="zahl">{x.n}</td><td className="zahl"><strong>{fmtBetrag(x.summe)}</strong></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {mehrK}
+        </div>
+      )}
       {a.tags.length > 0 && (
         <div className="module">
           <h2>Je Hashtag</h2>
