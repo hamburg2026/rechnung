@@ -862,14 +862,33 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 .steuer-blatt table.belege td.fest { overflow-wrap: normal; hyphens: manual; }
 .steuer-blatt td.wahl { text-align: center; padding: 0; }
 .steuer-blatt td.wahl label { display: block; padding: .25rem 0; }
-.steuer-blatt td.wahl input { width: 1.05rem; height: 1.05rem; }
-.steuer-leiste.stb > strong, .stb-vermerk { flex-basis: 100%; }
-.stb-vermerk { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
-.stb-vermerk label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; }
-.steuer-leiste input[type="date"] { width: auto; border-radius: 2px; }
-.steuer-leiste > label.haken { flex-direction: row; align-items: center; font-weight: 400; }
-.steuer-leiste > label.haken input { width: auto; }
-.steuer-blatt .c-wahl { width: 1.7rem; } .steuer-blatt .c-ref { width: 4.4rem; } .steuer-blatt .c-datum, .steuer-blatt .c-stb { width: 3.6rem; } .steuer-blatt .c-betrag { width: 4.5rem; }
+.steuer-blatt .c-wahl { width: 2rem; } .steuer-blatt .c-ref { width: 4.8rem; } .steuer-blatt .c-datum, .steuer-blatt .c-stb { width: 3.6rem; } .steuer-blatt .c-betrag { width: 4.5rem; }
 .print-view .steuer-blatt table.belege { font-size: .72rem; }
 @media screen and (max-width: 1100px) { .steuer .steuer-blatt { padding: .6rem .5rem; } .steuer .steuer-blatt table.belege { font-size: .69rem; } }
 .print-view .steuer-blatt .c-ref { width: 4.9rem; }
+/* Datum: auf dem iPad gleich groß, auch wenn leer */
+.datum-feld { display: flex; align-items: stretch; width: 11.5rem; height: 2.4rem; }
+.datum-feld input[type="date"] { -webkit-appearance: none; appearance: none; flex: 1; width: 0; min-width: 0; height: 100%; margin: 0; padding: 0 .5rem; background: #fff; color: #1a1a1a; border: 1px solid #8d939c; border-radius: 2px 0 0 2px; font-size: .9rem; }
+.datum-feld input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.datum-feld button { width: 2.2rem; padding: 0; background: #e9ebee; color: #1a1a1a; border: 1px solid #8d939c; border-left: 0; border-radius: 0 2px 2px 0; }
+.datum-feld button:disabled { color: #b8bcc2; }
+input[type="checkbox"].kasten { -webkit-appearance: none; appearance: none; flex: none; width: 1.15rem; height: 1.15rem; min-width: 0; margin: 0; padding: 0; border: 1.5px solid #6b7280; border-radius: 3px; background: #fff; display: inline-grid; place-content: center; vertical-align: middle; cursor: pointer; }
+input[type="checkbox"].kasten:checked { background: #4b5563; border-color: #4b5563; }
+input[type="checkbox"].kasten:checked::after { content: '✓'; color: #fff; font-size: .8rem; line-height: 1; }
+.steuer-leiste.stb > strong, .stb-reihe, .stb-stand { flex-basis: 100%; }
+.stb-reihe { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+.stb-reihe.trenner { border-top: 1px solid #b8bcc2; padding-top: .75rem; }
+.stb-reihe label, .stb-reihe .feld { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; }
+.stb-reihe select { height: 2.4rem; }
+.stb-reihe label.haken { flex-direction: row; align-items: center; gap: .4rem; font-weight: 400; min-height: 2rem; }
+.massen .steuer-leiste.filter > label { flex: 1 1 9rem; min-width: 0; }
+.massen .steuer-leiste select, .massen .steuer-leiste input:not([type="checkbox"]) { width: 100%; height: 2.4rem; }
+.massen .steuer-leiste.aktion > strong { flex-basis: 100%; }
+.massen-wert { flex: 1 1 14rem; display: flex; flex-direction: column; gap: .2rem; font-weight: 600; }
+.massen-wert label { display: flex; flex-direction: column; gap: .2rem; }
+.massen-wert .kategorie-wahl { font-weight: 400; }
+.massen-tabelle th.wahl, .massen-tabelle td.wahl { width: 2rem; text-align: center; }
+.massen-tabelle { font-size: .75rem; }
+.steuer-blatt table.massen-tabelle th, .steuer-blatt table.massen-tabelle td { padding: .25rem .3rem; }
+.steuer .stb-reihe select, .massen .steuer-leiste select { padding-top: 0; padding-bottom: 0; }
+.massen .steuer-leiste strong, .massen .steuer-leiste label, .massen-wert { color: #1a1a1a; }

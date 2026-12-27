@@ -9,6 +9,7 @@ import { Field, RecCard, fmtDatum, fmtBetrag, parseBetrag, betragText } from './
 import { TagEingabe, alleTags, tagsZerlegen } from './Tags'
 import Positionen from './Positionen'
 import KategorieWahl from './KategorieWahl'
+import DatumFeld from './DatumFeld'
 import { vorgaben } from '../vorgaben'
 
 function PdfSeiten({ buffer }) {
@@ -156,8 +157,8 @@ export default function Detail({ id, onClose }) {
             <h3 className="subhead">Steuerkategorie</h3>
             <KategorieWahl key={r.id} wert={kategorieVon(r)} onChange={(v) => aendern(r.id, { steuerkategorie: v || (regelVon(r.aussteller)?.steuerkategorie ? '' : undefined) })} />
             <h3 className="subhead">Beim Steuerberater hochgeladen am</h3>
-            <input type="date" value={r.stbDatum || ''} aria-label="Hochgeladen am"
-              onChange={(e) => aendern(r.id, e.target.value ? { stbDatum: e.target.value } : { stbDatum: undefined, stbReferenz: undefined })} />
+            <DatumFeld label="Hochgeladen am" wert={r.stbDatum || ''}
+              onChange={(v) => aendern(r.id, v ? { stbDatum: v } : { stbDatum: undefined, stbReferenz: undefined })} />
             <h3 className="subhead">Kommentar</h3>
             <textarea rows={2} key={`k-${r.id}`} defaultValue={kommentarVon(r)} aria-label="Kommentar"
               placeholder="z. B. Bürostuhl für die Praxis (erscheint in Steueraufstellung und Inventarliste)"

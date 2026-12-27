@@ -10,6 +10,7 @@ import { ablageName } from '../erkennung'
 import { steuerAufstellung, referenz, zusammenfassen, imBereich } from '../steuer'
 import { fmtBetrag, fmtDatum, TagFilter } from './ui'
 import Detail from './Detail'
+import DatumFeld from './DatumFeld'
 
 function csvHerunterladen(belege, jahr) {
   const feld = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
@@ -45,9 +46,8 @@ async function paketHerunterladen(belege, jahr, hashtags, melde) {
 const kurz = (d) => fmtDatum(d).replace(/\.\d\d(?=\d\d$)/, '.')
 
 function Blatt({ a, jahr, onBeleg, gewaehlt, onWaehlen }) {
-  const stb = a.belege.some((r) => r.stbDatum)
-  // Spalten vor dem Betrag (Ankreuzfeld nur am Bildschirm, „Hochgeladen“ nur wenn vermerkt)
-  const breit = 6 + (onWaehlen ? 1 : 0) + (stb ? 1 : 0)
+  // Spalten vor dem Betrag (Ankreuzfeld nur am Bildschirm)
+  const breit = 7 + (onWaehlen ? 1 : 0)
   return (
     <div className="steuer-blatt">
       <header>
@@ -65,18 +65,18 @@ function Blatt({ a, jahr, onBeleg, gewaehlt, onWaehlen }) {
       <h3>Belege</h3>
       {a.belege.length === 0 ? <p className="fussnote">Keine Belege in diesem Zeitraum.</p> : (
         <table className="belege">
-          <colgroup>{onWaehlen && <col className="c-wahl" />}<col className="c-ref" /><col className="c-datum" /><col /><col /><col /><col />{stb && <col className="c-stb" />}<col className="c-betrag" /></colgroup>
-          <thead><tr>{onWaehlen && <th />}<th>Referenz</th><th>Datum</th><th>Aus­steller</th><th>Hashtags</th><th colSpan="2">Kommentar</th>{stb && <th>Upload</th>}<th className="zahl">Betrag</th></tr></thead>
+          <colgroup>{onWaehlen && <col className="c-wahl" />}<col className="c-ref" /><col className="c-datum" /><col /><col /><col /><col /><col className="c-stb" /><col className="c-betrag" /></colgroup>
+          <thead><tr>{onWaehlen && <th />}<th>Referenz</th><th>Datum</th><th>Aus­steller</th><th>Hashtags</th><th colSpan="2">Kommentar</th><th>Upload</th><th className="zahl">Betrag</th></tr></thead>
           {a.abschnitte.map((s) => (
             <tbody key={s.name}>
               <tr className="kat-kopf"><th colSpan={breit}>{s.name}</th><th /></tr>
               {s.zeilen.map((r) => (
                 <tr key={r.id} className={onBeleg ? 'klickbar' : ''} onClick={onBeleg && (() => onBeleg(r.id))}>
-                  {onWaehlen && <td className="wahl" onClick={(e) => e.stopPropagation()}><label><input type="checkbox" checked={gewaehlt.has(r.id)} onChange={() => onWaehlen(r.id)} aria-label={`${referenz(r)} auswählen`} /></label></td>}
+                  {onWaehlen && <td className="wahl" onClick={(e) => e.stopPropagation()}><label><input type="checkbox" className="kasten" checked={gewaehlt.has(r.id)} onChange={() => onWaehlen(r.id)} aria-label={`${referenz(r)} auswählen`} /></label></td>}
                   <td className="fest">{referenz(r)}</td><td className="fest">{kurz(r.datum)}</td><td>{r.aussteller}</td>
                   <td>{r.hashtags.map((t) => `#${t}`).join(' ')}</td>
                   <td className="kommentar" colSpan="2">{r.kommentar}</td>
-                  {stb && <td className="fest">{r.stbDatum ? kurz(r.stbDatum) : ''}</td>}
+                  <td className="fest">{r.stbDatum ? kurz(r.stbDatum) : '–'}</td>
                   <td className="zahl">{r.betrag == null ? 'fehlt' : fmtBetrag(r.betrag)}</td>
                 </tr>
               ))}
@@ -152,24 +152,26 @@ export default function Steuer() {
       {a.belege.length > 0 && (
         <div className="steuer-leiste stb">
           <strong>Für den Steuerberater</strong>
-          <label>Zeitraum nach<select value={bereich.basis} onChange={(e) => setBereich({ ...bereich, basis: e.target.value })}><option value="datum">Rechnungsdatum</option><option value="erfasst">Erfasst in der App</option></select></label>
-          <label>von<input type="date" value={bereich.von} onChange={(e) => setBereich({ ...bereich, von: e.target.value })} /></label>
-          <label>bis<input type="date" value={bereich.bis} onChange={(e) => setBereich({ ...bereich, bis: e.target.value })} /></label>
-          <label className="haken"><input type="checkbox" checked={bereich.nurNeue} onChange={(e) => setBereich({ ...bereich, nurNeue: e.target.checked })} />nur noch nicht hochgeladene</label>
-          <div className="steuer-knoepfe">
-            <button onClick={markieren}>Ankreuzen</button>
-            <button onClick={() => setIds(new Set())} disabled={!ausgewaehlt.length}>Auswahl aufheben</button>
+          <div className="stb-reihe">
+            <label>Zeitraum nach<select value={bereich.basis} onChange={(e) => setBereich({ ...bereich, basis: e.target.value })}><option value="datum">Rechnungsdatum</option><option value="erfasst">Erfasst in der App</option></select></label>
+            <div className="feld">von<DatumFeld label="von" wert={bereich.von} onChange={(von) => setBereich({ ...bereich, von })} /></div>
+            <div className="feld">bis<DatumFeld label="bis" wert={bereich.bis} onChange={(bis) => setBereich({ ...bereich, bis })} /></div>
           </div>
-          {ausgewaehlt.length > 0 ? (
-            <div className="stb-vermerk">
-              <span>{ausgewaehlt.length} ausgewählt · {fmtBetrag(export_.summe)} – ZIP, Druck und CSV enthalten nur diese.</span>
-              <label>Hochgeladen am<input type="date" value={hochAm} onChange={(e) => setHochAm(e.target.value)} /></label>
-              <div className="steuer-knoepfe">
-                <button onClick={() => vermerken(hochAm)} disabled={!hochAm}>Als hochgeladen vermerken</button>
-                <button onClick={() => vermerken(null)} disabled={!ausgewaehlt.some((r) => r.stbDatum)}>Vermerk entfernen</button>
-              </div>
+          <div className="stb-reihe">
+            <label className="haken"><input type="checkbox" className="kasten" checked={bereich.nurNeue} onChange={(e) => setBereich({ ...bereich, nurNeue: e.target.checked })} />nur noch nicht hochgeladene</label>
+            <div className="steuer-knoepfe">
+              <button onClick={markieren}>Ankreuzen</button>
+              <button onClick={() => setIds(new Set())} disabled={!ausgewaehlt.length}>Auswahl aufheben</button>
             </div>
-          ) : <span className="stb-vermerk">Nichts angekreuzt – der Export enthält alle Belege.</span>}
+          </div>
+          <span className="stb-stand">{ausgewaehlt.length ? `${ausgewaehlt.length} ausgewählt · ${fmtBetrag(export_.summe)} – ZIP, Druck und CSV enthalten nur diese.` : 'Nichts angekreuzt – der Export enthält alle Belege.'}</span>
+          <div className="stb-reihe trenner">
+            <div className="feld">Hochgeladen am<DatumFeld label="Hochgeladen am" wert={hochAm} onChange={setHochAm} /></div>
+            <div className="steuer-knoepfe">
+              <button onClick={() => vermerken(hochAm)} disabled={!hochAm || !ausgewaehlt.length}>Als hochgeladen vermerken</button>
+              <button onClick={() => vermerken(null)} disabled={!ausgewaehlt.some((r) => r.stbDatum)}>Vermerk entfernen</button>
+            </div>
+          </div>
         </div>
       )}
 

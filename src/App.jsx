@@ -9,6 +9,7 @@ import Export from './components/Export'
 import Auswertung from './components/Auswertung'
 import Einkaeufe from './components/Einkaeufe'
 import Steuer from './components/Steuer'
+import Massen from './components/Massen'
 import DataBackup from './components/DataBackup'
 import Sync from './components/Sync'
 
@@ -86,6 +87,7 @@ const NAV_GROUPS = [
     label: 'Verwaltung',
     items: [
       { id: 'regeln', label: 'Rechnungssteller', icon: '🏷️', component: Rechnungssteller },
+      { id: 'massen', label: 'Massenänderung',   icon: '✏️', component: Massen },
       { id: 'export', label: 'ZIP-Export',       icon: '📦', component: Export },
     ],
   },
