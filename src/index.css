@@ -830,3 +830,5 @@ button.link.mehr { display: inline-block; margin-top: .4rem; font-size: .82rem; 
 .zeitraum-wahl select { width: auto; }
 .saeule.an i { outline: 2px solid var(--color-text, #1a1a1a); outline-offset: 1px; }
 .saeule.an small { font-weight: 700; }
+.steuer-meldung { font-size: .85rem; border: 1px solid #b8bcc2; background: #fff; padding: .5rem .75rem; margin-bottom: .75rem; }
+.detail textarea { width: 100%; font: inherit; }

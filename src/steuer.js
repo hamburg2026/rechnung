@@ -2,6 +2,9 @@
 const klein = (s) => s.toLowerCase()
 const cent = (liste) => liste.reduce((s, r) => s + Math.round((r.betrag || 0) * 100), 0) / 100
 
+// eindeutige Referenz: steht im PDF-Namen, in der Inventarliste, im Ausdruck und in der CSV
+export const referenz = (r) => `B${r.datum.slice(0, 4)}-${String(r.nr).padStart(3, '0')}`
+
 export function steuerAufstellung(rechnungen, tagsVon, wahl, jahr) {
   const gewaehlt = new Set(wahl.map(klein))
   const passt = (r) => tagsVon(r).some((t) => gewaehlt.has(klein(t)))

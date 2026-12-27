@@ -148,6 +148,10 @@ export default function Detail({ id, onClose }) {
             </div>
             <p className="field-hint" style={{ marginTop: '0.4rem' }}>„Regel anlegen“ sorgt dafür, dass künftige Rechnungen dieses Absenders automatisch erkannt werden.</p>
             {meldung && <div style={{ marginTop: '0.75rem' }}><RecCard level={meldung.level}>{meldung.text}</RecCard></div>}
+            <h3 className="subhead">Beschreibung</h3>
+            <textarea rows={2} key={r.id} defaultValue={r.beschreibung || ''} aria-label="Beschreibung"
+              placeholder="z. B. Bürostuhl für die Praxis (erscheint in der Inventarliste)"
+              onBlur={(e) => { const t = e.target.value.trim(); if (t !== (r.beschreibung || '')) aendern(r.id, { beschreibung: t || undefined }) }} />
             <h3 className="subhead">Tags</h3>
             <TagEingabe tags={tagsVon(r)} geerbt={tagsDesAusstellers(r.aussteller)} vorschlaege={tagVorschlaege}
               onChange={(liste) => aendern(r.id, tagsZerlegen(liste, tagsDesAusstellers(r.aussteller)))} />
