@@ -1,3 +1,4 @@
+import Hinzufuegen from './Hinzufuegen'
 import { useEffect, useRef, useState } from 'react'
 import { encryptJSON, decryptJSON } from '../crypto'
 import { schnappschuss, wiederherstellen, groesse } from '../daten'
@@ -17,7 +18,7 @@ function herunterladen(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 
-export default function DataBackup() {
+export default function DataBackup({ onNavigate }) {
   const fileRef = useRef(null)
   const [pw, setPw] = useState('')
   const [zeigen, setZeigen] = useState(false)
@@ -152,6 +153,7 @@ export default function DataBackup() {
           {restore.fehler && <p className="form-error" style={{ marginTop: '0.5rem' }}>{restore.fehler}</p>}
         </Modal>
       )}
+      <Hinzufuegen ablage onNavigate={onNavigate} />
     </>
   )
 }
